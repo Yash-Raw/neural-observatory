@@ -2,17 +2,22 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import {
   Ban,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
+  FlaskConical,
   Pause,
   Play,
   RotateCcw,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import RobotStudio3D from "./components/RobotStudio3D";
 import AttributionCircuit from "./components/AttributionCircuit";
 import SequenceWorkbench from "./components/SequenceWorkbench";
 import DetailDrawer from "./components/DetailDrawer";
+import LearnStudio from "./components/LearnStudio";
+import type { ChapterId, LabPreset, SceneKey } from "./data/curriculum";
 import type {
   AttentionSource,
   DetailTab,
@@ -25,7 +30,7 @@ import type {
   TraceTarget,
 } from "./types";
 
-type SceneKey = "single_cup" | "cluttered" | "cup_vs_bowl";
+type ViewMode = "learn" | "lab";
 
 const SCENES: Record<SceneKey, { label: string; prompt: string; objects: SceneObject[] }> = {
   single_cup: {
@@ -80,7 +85,18 @@ const PHASE_INK: Record<PhaseName, string> = {
   DONE: "#1A6B5C",
 };
 
+function initialViewMode(): ViewMode {
+  if (typeof window !== "undefined" && window.location.hash === "#lab") {
+    return "lab";
+  }
+  return "learn";
+}
+
 export default function App() {
+  const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
+  const [activeChapter, setActiveChapter] = useState<ChapterId>("vlm");
+  const [activeExperiment, setActiveExperiment] = useState<LabPreset | null>(null);
+
   const [scene, setScene] = useState<SceneKey>("cluttered");
   const [baseObjects, setBaseObjects] = useState<SceneObject[]>(SCENES.cluttered.objects);
   const [prompt, setPrompt] = useState(SCENES.cluttered.prompt);
@@ -105,6 +121,7 @@ export default function App() {
 
   const episodeReqRef = useRef(0);
   const neuronReqRef = useRef(0);
+  const hasBootedLabRef = useRef(false);
 
   const runEpisode = useCallback(
     async (
@@ -114,6 +131,7 @@ export default function App() {
       autoPlay = true
     ) => {
       const reqId = ++episodeReqRef.current;
+      hasBootedLabRef.current = true;
       setBusy(true);
       setError("");
       try {
@@ -150,13 +168,23 @@ export default function App() {
     []
   );
 
+  // Sync URL hash lightly for deep-linking (#learn / #lab)
   useEffect(() => {
-    void runEpisode(SCENES.cluttered.prompt, SCENES.cluttered.objects, {}, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const desired = viewMode === "lab" ? "#lab" : "#learn";
+    if (window.location.hash !== desired) {
+      window.history.replaceState(null, "", desired);
+    }
+  }, [viewMode]);
+
+  // Lazily boot the first episode only when entering Live Lab
+  useEffect(() => {
+    if (viewMode === "lab" && !hasBootedLabRef.current) {
+      void runEpisode(prompt, baseObjects, interventions, true);
+    }
+  }, [viewMode, prompt, baseObjects, interventions, runEpisode]);
 
   useEffect(() => {
-    if (!playing || !episode || episode.steps.length <= 1) return;
+    if (viewMode !== "lab" || !playing || !episode || episode.steps.length <= 1) return;
     if (stepIndex >= episode.steps.length - 1) {
       setPlaying(false);
       return;
@@ -165,7 +193,7 @@ export default function App() {
       setStepIndex((i) => Math.min(episode.steps.length - 1, i + 1));
     }, speedMs);
     return () => clearTimeout(timer);
-  }, [playing, episode, stepIndex, speedMs]);
+  }, [viewMode, playing, episode, stepIndex, speedMs]);
 
   const fetchNeuronDetail = useCallback(
     async (episodeId: number, stepIdx: number, layer: NeuronLayer, index: number) => {
@@ -184,10 +212,10 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (drawerOpen && drawerTab === "neuron" && episode) {
+    if (viewMode === "lab" && drawerOpen && drawerTab === "neuron" && episode) {
       void fetchNeuronDetail(episode.episode_id, stepIndex, selectedNeuron.layer, selectedNeuron.index);
     }
-  }, [drawerOpen, drawerTab, episode?.episode_id, stepIndex, selectedNeuron, fetchNeuronDetail]);
+  }, [viewMode, drawerOpen, drawerTab, episode?.episode_id, stepIndex, selectedNeuron, fetchNeuronDetail]);
 
   const currentStep = episode?.steps[stepIndex] ?? null;
 
@@ -212,7 +240,27 @@ export default function App() {
     setInterventions({});
     setAttentionSource({ kind: "combined" });
     setTracedTarget(null);
+    setActiveExperiment(null);
     void runEpisode(next.prompt, next.objects, {}, true);
+  }
+
+  function handleLaunchPreset(preset: LabPreset) {
+    const sc = SCENES[preset.scene];
+    const nextInt = preset.interventions ?? {};
+    setScene(preset.scene);
+    setBaseObjects(sc.objects);
+    setPrompt(preset.prompt);
+    setInterventions(nextInt);
+    setAttentionSource(preset.attentionSource ?? { kind: "combined" });
+    setTracedTarget(null);
+    setDrawerOpen(false);
+    if (preset.inspectNeuron) {
+      setSelectedNeuron(preset.inspectNeuron);
+    }
+    setActiveExperiment(preset);
+    setViewMode("lab");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    void runEpisode(preset.prompt, sc.objects, nextInt, true);
   }
 
   function handleRunSubmit(e: React.FormEvent) {
@@ -252,243 +300,340 @@ export default function App() {
     <div className="studio-shell">
       {/* Editorial Research Masthead */}
       <header className="masthead">
-        <div className="masthead-brand">
-          <h1>Neural Observatory</h1>
-          <span className="masthead-tag">SeqVLA · Mechanistic Interpretability Studio</span>
+        <div className="masthead-left">
+          <div className="masthead-brand">
+            <h1>Neural Observatory</h1>
+            <span className="masthead-tag">VLM · VLA Robotics Studio</span>
+          </div>
+
+          <div className="seg-group mode-switch" role="tablist" aria-label="Workspace mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "learn"}
+              className={viewMode === "learn" ? "active" : ""}
+              onClick={() => setViewMode("learn")}
+            >
+              <BookOpen size={12} /> Field Guide
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "lab"}
+              className={viewMode === "lab" ? "active" : ""}
+              onClick={() => setViewMode("lab")}
+            >
+              <FlaskConical size={12} /> Live Lab
+            </button>
+          </div>
         </div>
 
-        <form className="prompt-bar" onSubmit={handleRunSubmit}>
-          <span className="prompt-prefix">TASK</span>
-          <input
-            type="text"
-            list="prompt-presets"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Pick up the red cup…"
-            aria-label="Robotic task instruction"
-          />
-          <datalist id="prompt-presets">
-            {QUICK_PROMPTS.map((q) => (
-              <option key={q} value={q} />
-            ))}
-          </datalist>
-          <button type="submit" className="btn-primary" disabled={busy}>
-            {busy ? "Running…" : "Run"}
-          </button>
-        </form>
+        {viewMode === "lab" ? (
+          <>
+            <form className="prompt-bar" onSubmit={handleRunSubmit}>
+              <span className="prompt-prefix">TASK</span>
+              <input
+                type="text"
+                list="prompt-presets"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="Pick up the red cup…"
+                aria-label="Robotic task instruction"
+              />
+              <datalist id="prompt-presets">
+                {QUICK_PROMPTS.map((q) => (
+                  <option key={q} value={q} />
+                ))}
+              </datalist>
+              <button type="submit" className="btn-primary" disabled={busy}>
+                {busy ? "Running…" : "Run"}
+              </button>
+            </form>
 
-        <div className="masthead-right">
-          <div className="seg-group" role="group" aria-label="Workspace preset">
-            {(Object.keys(SCENES) as SceneKey[]).map((key) => (
+            <div className="masthead-right">
+              <div className="seg-group" role="group" aria-label="Workspace preset">
+                {(Object.keys(SCENES) as SceneKey[]).map((key) => (
+                  <button
+                    type="button"
+                    key={key}
+                    className={scene === key ? "active" : ""}
+                    onClick={() => switchScene(key)}
+                  >
+                    {SCENES[key].label}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
-                key={key}
-                className={scene === key ? "active" : ""}
-                onClick={() => switchScene(key)}
+                className="tool-btn"
+                onClick={() => {
+                  setDrawerTab("neuron");
+                  setDrawerOpen(true);
+                }}
               >
-                {SCENES[key].label}
+                <SlidersHorizontal size={13} /> Inspector
               </button>
-            ))}
+            </div>
+          </>
+        ) : (
+          <div className="masthead-right">
+            <span className="masthead-note">Peer-reviewed notes · Interactive SeqVLA simulator</span>
+            <button
+              type="button"
+              className="play-ctrl"
+              onClick={() => setViewMode("lab")}
+            >
+              <FlaskConical size={12} /> Launch 3D Lab
+            </button>
           </div>
-          <button
-            type="button"
-            className="tool-btn"
-            onClick={() => {
-              setDrawerTab("neuron");
-              setDrawerOpen(true);
-            }}
-          >
-            <SlidersHorizontal size={13} /> Inspector
-          </button>
-        </div>
+        )}
       </header>
 
-      {error && (
-        <div className="error-strip">
-          {error}. Confirm FastAPI backend is running on port 8000 (`uvicorn app.main:app --reload --port 8000`).
-        </div>
-      )}
+      {viewMode === "learn" ? (
+        <LearnStudio
+          activeChapter={activeChapter}
+          onSelectChapter={setActiveChapter}
+          onLaunchPreset={handleLaunchPreset}
+          onOpenLab={() => setViewMode("lab")}
+        />
+      ) : (
+        <>
+          {/* Optional 1-line Guided Experiment Context Banner */}
+          {activeExperiment && (
+            <div className="exp-context-strip">
+              <div className="exp-context-copy">
+                <span className="bp-badge">{activeExperiment.tag}</span>
+                <span>
+                  <strong>{activeExperiment.title}:</strong> {activeExperiment.watchFor}
+                </span>
+              </div>
+              <div className="exp-context-actions">
+                <button
+                  type="button"
+                  className="inline-link"
+                  onClick={() => setViewMode("learn")}
+                >
+                  ← Field Guide
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setActiveExperiment(null)}
+                  title="Dismiss experiment note"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            </div>
+          )}
 
-      {/* Precision Sequence Transport Bar */}
-      <section className="transport-strip" aria-label="Episode playback scrubber">
-        <div className="transport-left">
-          <button
-            type="button"
-            className="play-ctrl"
-            onClick={() => {
-              if (!episode) return;
-              if (stepIndex >= stepCount - 1) {
-                setStepIndex(0);
-                setPlaying(true);
-              } else {
-                setPlaying((p) => !p);
-              }
-            }}
-            disabled={!episode}
-          >
-            {playing ? <Pause size={13} /> : <Play size={13} fill="currentColor" />}
-            {playing ? "Pause" : stepIndex >= stepCount - 1 ? "Replay" : "Play"}
-          </button>
+          {error && (
+            <div className="error-strip">
+              {error}. Confirm FastAPI backend is running on port 8000 (<code>uvicorn app.main:app --reload --port 8000</code>).
+            </div>
+          )}
 
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => {
-              setPlaying(false);
-              setStepIndex((i) => Math.max(0, i - 1));
-            }}
-            disabled={!episode || stepIndex <= 0}
-            title="Previous timestep"
-          >
-            <ChevronLeft size={14} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => {
-              setPlaying(false);
-              setStepIndex((i) => Math.min(stepCount - 1, i + 1));
-            }}
-            disabled={!episode || stepIndex >= stepCount - 1}
-            title="Next timestep"
-          >
-            <ChevronRight size={14} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => {
-              setStepIndex(0);
-              setPlaying(true);
-            }}
-            disabled={!episode}
-            title="Restart"
-          >
-            <RotateCcw size={12} />
-          </button>
-
-          <div className="seg-group compact">
-            {[
-              { label: "0.5×", ms: 1350 },
-              { label: "1×", ms: 760 },
-              { label: "2×", ms: 340 },
-            ].map((sp) => (
+          {/* Precision Sequence Transport Bar */}
+          <section className="transport-strip" aria-label="Episode playback scrubber">
+            <div className="transport-left">
               <button
                 type="button"
-                key={sp.label}
-                className={speedMs === sp.ms ? "active" : ""}
-                onClick={() => setSpeedMs(sp.ms)}
-              >
-                {sp.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Hairline Architectural Stepper */}
-        <div className="step-ruler">
-          {(episode?.steps ?? []).map((s, idx) => {
-            const ink = PHASE_INK[s.phase];
-            const isCurr = idx === stepIndex;
-            return (
-              <button
-                type="button"
-                key={s.step}
-                className={`ruler-tick ${isCurr ? "current" : idx < stepIndex ? "past" : ""}`}
-                style={{
-                  borderBottomColor: isCurr ? ink : idx < stepIndex ? `${ink}88` : "transparent",
-                }}
+                className="play-ctrl"
                 onClick={() => {
+                  if (!episode) return;
+                  if (stepIndex >= stepCount - 1) {
+                    setStepIndex(0);
+                    setPlaying(true);
+                  } else {
+                    setPlaying((p) => !p);
+                  }
+                }}
+                disabled={!episode}
+              >
+                {playing ? <Pause size={13} /> : <Play size={13} fill="currentColor" />}
+                {playing ? "Pause" : stepIndex >= stepCount - 1 ? "Replay" : "Play"}
+              </button>
+
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => {
+                  setPlaying(false);
+                  setStepIndex((i) => Math.max(0, i - 1));
+                }}
+                disabled={!episode || stepIndex <= 0}
+                title="Previous timestep"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => {
+                  setPlaying(false);
+                  setStepIndex((i) => Math.min(stepCount - 1, i + 1));
+                }}
+                disabled={!episode || stepIndex >= stepCount - 1}
+                title="Next timestep"
+              >
+                <ChevronRight size={14} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => {
+                  setStepIndex(0);
+                  setPlaying(true);
+                }}
+                disabled={!episode}
+                title="Restart"
+              >
+                <RotateCcw size={12} />
+              </button>
+
+              <div className="seg-group compact">
+                {[
+                  { label: "0.5×", ms: 1350 },
+                  { label: "1×", ms: 760 },
+                  { label: "2×", ms: 340 },
+                ].map((sp) => (
+                  <button
+                    type="button"
+                    key={sp.label}
+                    className={speedMs === sp.ms ? "active" : ""}
+                    onClick={() => setSpeedMs(sp.ms)}
+                  >
+                    {sp.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Hairline Architectural Stepper */}
+            <div className="step-ruler">
+              {(episode?.steps ?? []).map((s, idx) => {
+                const ink = PHASE_INK[s.phase];
+                const isCurr = idx === stepIndex;
+                return (
+                  <button
+                    type="button"
+                    key={s.step}
+                    className={`ruler-tick ${isCurr ? "current" : idx < stepIndex ? "past" : ""}`}
+                    style={{
+                      borderBottomColor: isCurr ? ink : idx < stepIndex ? `${ink}88` : "transparent",
+                    }}
+                    onClick={() => {
+                      setPlaying(false);
+                      setStepIndex(idx);
+                    }}
+                  >
+                    <span>{String(idx + 1).padStart(2, "0")}</span>
+                    <b style={{ color: isCurr ? ink : undefined }}>{PHASE_SHORT[s.phase]}</b>
+                  </button>
+                );
+              })}
+            </div>
+
+            {episode && (
+              <div className={`outcome-stamp outcome-${episode.outcome.toLowerCase()}`}>
+                {episode.outcome === "PICKED"
+                  ? `PICKED · ${stepCount} STEPS`
+                  : episode.outcome === "PUSHED"
+                  ? `PUSHED · ${stepCount} STEPS`
+                  : episode.outcome === "HELD"
+                  ? "SAFE HOLD"
+                  : "INCOMPLETE"}
+              </div>
+            )}
+          </section>
+
+          {/* Active Causal Intervention Notice */}
+          {ablatedEntries.length > 0 && episode && (
+            <div className="intervention-strip">
+              <Ban size={13} />
+              <span>Active intervention:</span>
+              {ablatedEntries.map(([key, val]) => {
+                const [ly, idxStr] = key.split(":");
+                const idx = Number(idxStr);
+                const role =
+                  ly === "hidden_1"
+                    ? episode.neuron_labels.hidden_1[idx]
+                    : episode.neuron_labels.hidden_2[idx];
+                const code = ly === "hidden_1" ? `H1-${idx + 1}` : `H2-${idx + 1}`;
+                return (
+                  <button
+                    type="button"
+                    key={key}
+                    className="int-pill"
+                    onClick={() => handleSetIntervention(ly as "hidden_1" | "hidden_2", idx, null)}
+                    title="Remove intervention"
+                  >
+                    {code} ({role}) = {val.toFixed(1)} ×
+                  </button>
+                );
+              })}
+              <button type="button" className="inline-link" onClick={handleClearInterventions}>
+                Restore natural weights
+              </button>
+            </div>
+          )}
+
+          {/* Main Resizable Split-Pane Workbench */}
+          <div className="studio-main">
+            <PanelGroup direction="horizontal" className="split-row">
+              <Panel defaultSize={45} minSize={32} className="studio-pane">
+                <RobotStudio3D
+                  baseObjects={baseObjects}
+                  step={currentStep}
+                  armTrail3D={armTrail3D}
+                  attentionSource={attentionSource}
+                  onAttentionSourceChange={setAttentionSource}
+                  onRepositionObjects={handleRepositionObjects}
+                />
+              </Panel>
+
+              <PanelResizeHandle className="resize-handle" title="Drag to resize panels" />
+
+              <Panel defaultSize={55} minSize={36} className="studio-pane">
+                <AttributionCircuit
+                  episode={episode}
+                  step={currentStep}
+                  selectedNeuron={drawerOpen && drawerTab === "neuron" ? selectedNeuron : null}
+                  onSelectNeuron={handleSelectNeuron}
+                  tracedTarget={tracedTarget}
+                  onTraceTarget={setTracedTarget}
+                  autoTrace={autoTrace}
+                  onToggleAutoTrace={() => setAutoTrace((a) => !a)}
+                  interventions={interventions}
+                  onSelectWordAttention={setAttentionSource}
+                />
+              </Panel>
+            </PanelGroup>
+
+            {/* Full-Width Bottom Sequence Recording & Telemetry Workbench */}
+            <section className="studio-pane workbench-pane">
+              <SequenceWorkbench
+                episode={episode}
+                step={currentStep}
+                stepIndex={stepIndex}
+                onSelectStep={(idx) => {
                   setPlaying(false);
                   setStepIndex(idx);
                 }}
-              >
-                <span>{String(idx + 1).padStart(2, "0")}</span>
-                <b style={{ color: isCurr ? ink : undefined }}>{PHASE_SHORT[s.phase]}</b>
-              </button>
-            );
-          })}
-        </div>
-
-        {episode && (
-          <div className={`outcome-stamp outcome-${episode.outcome.toLowerCase()}`}>
-            {episode.outcome === "PICKED"
-              ? `PICKED · ${stepCount} STEPS`
-              : episode.outcome === "PUSHED"
-              ? `PUSHED · ${stepCount} STEPS`
-              : episode.outcome === "HELD"
-              ? "SAFE HOLD"
-              : "INCOMPLETE"}
+                selectedNeuron={drawerOpen && drawerTab === "neuron" ? selectedNeuron : null}
+                onSelectNeuron={handleSelectNeuron}
+                interventions={interventions}
+                onToggleAblate={handleToggleAblate}
+                onClearInterventions={handleClearInterventions}
+              />
+            </section>
           </div>
-        )}
-      </section>
 
-      {/* Active Causal Intervention Notice */}
-      {ablatedEntries.length > 0 && episode && (
-        <div className="intervention-strip">
-          <Ban size={13} />
-          <span>Active intervention:</span>
-          {ablatedEntries.map(([key, val]) => {
-            const [ly, idxStr] = key.split(":");
-            const idx = Number(idxStr);
-            const role =
-              ly === "hidden_1"
-                ? episode.neuron_labels.hidden_1[idx]
-                : episode.neuron_labels.hidden_2[idx];
-            const code = ly === "hidden_1" ? `H1-${idx + 1}` : `H2-${idx + 1}`;
-            return (
-              <button
-                type="button"
-                key={key}
-                className="int-pill"
-                onClick={() => handleSetIntervention(ly as "hidden_1" | "hidden_2", idx, null)}
-                title="Remove intervention"
-              >
-                {code} ({role}) = {val.toFixed(1)} ×
-              </button>
-            );
-          })}
-          <button type="button" className="inline-link" onClick={handleClearInterventions}>
-            Restore natural weights
-          </button>
-        </div>
-      )}
-
-      {/* Main Resizable Split-Pane Workbench (Foxglove / Rerun / Anthropic Studio Layout) */}
-      <div className="studio-main">
-        <PanelGroup direction="horizontal" className="split-row">
-          <Panel defaultSize={45} minSize={32} className="studio-pane">
-            <RobotStudio3D
-              baseObjects={baseObjects}
-              step={currentStep}
-              armTrail3D={armTrail3D}
-              attentionSource={attentionSource}
-              onAttentionSourceChange={setAttentionSource}
-              onRepositionObjects={handleRepositionObjects}
-            />
-          </Panel>
-
-          <PanelResizeHandle className="resize-handle" title="Drag to resize panels" />
-
-          <Panel defaultSize={55} minSize={36} className="studio-pane">
-            <AttributionCircuit
-              episode={episode}
-              step={currentStep}
-              selectedNeuron={drawerOpen && drawerTab === "neuron" ? selectedNeuron : null}
-              onSelectNeuron={handleSelectNeuron}
-              tracedTarget={tracedTarget}
-              onTraceTarget={setTracedTarget}
-              autoTrace={autoTrace}
-              onToggleAutoTrace={() => setAutoTrace((a) => !a)}
-              interventions={interventions}
-              onSelectWordAttention={setAttentionSource}
-            />
-          </Panel>
-        </PanelGroup>
-
-        {/* Full-Width Bottom Sequence Recording & Telemetry Workbench */}
-        <section className="studio-pane workbench-pane">
-          <SequenceWorkbench
+          <DetailDrawer
+            open={drawerOpen}
+            tab={drawerTab}
+            onTabChange={setDrawerTab}
+            onClose={() => setDrawerOpen(false)}
             episode={episode}
             step={currentStep}
             stepIndex={stepIndex}
@@ -496,34 +641,15 @@ export default function App() {
               setPlaying(false);
               setStepIndex(idx);
             }}
-            selectedNeuron={drawerOpen && drawerTab === "neuron" ? selectedNeuron : null}
+            selectedNeuron={selectedNeuron}
             onSelectNeuron={handleSelectNeuron}
+            neuronDetail={neuronDetail}
+            neuronLoading={neuronLoading}
             interventions={interventions}
-            onToggleAblate={handleToggleAblate}
-            onClearInterventions={handleClearInterventions}
+            onSetIntervention={handleSetIntervention}
           />
-        </section>
-      </div>
-
-      <DetailDrawer
-        open={drawerOpen}
-        tab={drawerTab}
-        onTabChange={setDrawerTab}
-        onClose={() => setDrawerOpen(false)}
-        episode={episode}
-        step={currentStep}
-        stepIndex={stepIndex}
-        onSelectStep={(idx) => {
-          setPlaying(false);
-          setStepIndex(idx);
-        }}
-        selectedNeuron={selectedNeuron}
-        onSelectNeuron={handleSelectNeuron}
-        neuronDetail={neuronDetail}
-        neuronLoading={neuronLoading}
-        interventions={interventions}
-        onSetIntervention={handleSetIntervention}
-      />
+        </>
+      )}
     </div>
   );
 }

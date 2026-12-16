@@ -1386,3 +1386,850 @@ code,
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+ * Field Guide & Learning Mode — Calm Swiss Editorial Layout
+ * ========================================================================== */
+.masthead-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.mode-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+}
+
+.masthead-note {
+  font: 11px 'IBM Plex Mono', monospace;
+  color: var(--ink-3);
+}
+
+.exp-context-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #F2F9F7;
+  border: 1px solid #B5D5CE;
+  border-radius: 3px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.exp-context-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.4;
+}
+
+.exp-context-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.learn-layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  max-width: 1240px;
+  margin: 22px auto 36px;
+}
+
+.learn-rail {
+  position: sticky;
+  top: 18px;
+  display: grid;
+  gap: 16px;
+}
+
+.rail-title-block {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rail-title-block h2 {
+  margin: 0;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.chapter-nav {
+  display: grid;
+  gap: 4px;
+}
+
+.chapter-nav-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  background: transparent;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.chapter-nav-btn:hover {
+  background: var(--surface-subtle);
+}
+
+.chapter-nav-btn.active {
+  background: var(--surface);
+  border-color: var(--rule);
+  border-left: 2.5px solid var(--vermilion);
+}
+
+.chap-num {
+  font: 10.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  color: var(--ink-3);
+  padding-top: 2px;
+}
+
+.chapter-nav-btn.active .chap-num {
+  color: var(--vermilion);
+}
+
+.chap-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.chap-copy strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.chap-copy small {
+  font: 10.5px 'IBM Plex Mono', monospace;
+  color: var(--ink-3);
+}
+
+.rail-lab-card {
+  padding: 13px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  display: grid;
+  gap: 8px;
+}
+
+.rail-lab-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.rail-lab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #FFFFFF;
+  padding: 7px 10px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rail-lab-btn:hover {
+  background: #2C2B29;
+}
+
+/* Main Focused Reading Canvas */
+.learn-article {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.chapter-sheet {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 28px 32px;
+  display: grid;
+  gap: 24px;
+}
+
+.chapter-head h2 {
+  margin: 4px 0 10px;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  max-width: 28ch;
+}
+
+.chapter-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+
+/* Interactive Architectural Blueprints */
+.blueprint-card {
+  margin: 0;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.blueprint-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.blueprint-top h4 {
+  margin: 0;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.blueprint-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #FFFFFF;
+  padding: 8px 6px;
+}
+
+.bp-node {
+  cursor: pointer;
+}
+
+.bp-title {
+  font: 12px 'IBM Plex Sans', sans-serif;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.bp-sub {
+  font: 10.5px 'IBM Plex Sans', sans-serif;
+  fill: var(--ink-2);
+}
+
+.bp-micro {
+  font: 9px 'IBM Plex Mono', monospace;
+  fill: var(--ink-3);
+}
+
+.bp-mono-warm {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  fill: var(--vermilion);
+}
+
+.bp-mono-teal {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  fill: var(--teal);
+}
+
+.bp-mono-blue {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  fill: var(--prussian);
+}
+
+.bp-mono-ochre {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  fill: var(--ochre);
+}
+
+.bp-mono-ink {
+  font: 10px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+.blueprint-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.blueprint-caption-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1 1 360px;
+}
+
+.blueprint-caption-main em {
+  font-style: normal;
+  color: var(--ink);
+}
+
+.bp-badge {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  color: var(--vermilion);
+  white-space: nowrap;
+}
+
+/* 3-Card Scannable Concept Grid */
+.concept-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.concept-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+
+.concept-label {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  color: var(--vermilion);
+}
+
+.concept-card h3 {
+  margin: 0;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.28;
+  color: var(--ink);
+}
+
+.concept-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.58;
+  color: var(--ink-2);
+  flex: 1;
+}
+
+/* Inline Scholarly Citation Chips */
+.cite-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.cite-chip {
+  border: 1px solid var(--rule-strong);
+  background: var(--surface);
+  color: var(--prussian);
+  padding: 2px 7px;
+  border-radius: 2px;
+  font: 10px 'IBM Plex Mono', monospace;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.cite-chip:hover,
+.cite-chip.active {
+  border-color: var(--prussian);
+  background: #EFF4F9;
+}
+
+/* Progressive Disclosure: Collapsed Deep Dive */
+.deep-dive-box {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.deep-dive-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 15px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.deep-dive-toggle:hover {
+  background: var(--surface-subtle);
+}
+
+.deep-dive-toggle span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.deep-dive-body {
+  padding: 16px;
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+  display: grid;
+  gap: 16px;
+}
+
+.deep-dive-item h4 {
+  margin: 0 0 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.deep-dive-item p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.58;
+  color: var(--ink-2);
+  max-width: 72ch;
+}
+
+/* Verified VLA Model Comparison Table (Inside Chapter 03 Deep Dive) */
+.model-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+
+.model-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.model-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font: 10px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+.model-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-2);
+  vertical-align: middle;
+}
+
+.model-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-cite-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-weight: 600;
+  color: var(--prussian);
+  text-decoration: underline;
+  text-decoration-color: rgba(40, 89, 138, 0.35);
+  cursor: pointer;
+}
+
+.table-cite-link:hover {
+  color: var(--vermilion);
+}
+
+.weight-pill {
+  display: inline-block;
+  font: 10px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+.weight-pill.open {
+  background: #F2F9F7;
+  color: var(--teal);
+  border: 1px solid #A8CFC7;
+}
+
+.weight-pill.closed {
+  background: var(--surface-subtle);
+  color: var(--ink-3);
+  border: 1px solid var(--rule);
+}
+
+/* Lab Bridge Strip */
+.lab-bridge-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #FCF1ED;
+  border: 1px solid #EBC6B8;
+  border-radius: 3px;
+}
+
+.lab-bridge-strip p {
+  margin: 2px 0 0;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+/* Chapter 04: Guided Lab Experiment Cards */
+.experiment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.experiment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+
+.exp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.exp-prompt {
+  font-size: 11px;
+  padding: 2px 7px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  color: var(--teal);
+}
+
+.experiment-card h3 {
+  margin: 0;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.exp-concept {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.52;
+  color: var(--ink-2);
+}
+
+.exp-watch {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--surface);
+  border-left: 2px solid var(--teal);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  flex: 1;
+}
+
+.exp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.launch-exp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--vermilion);
+  background: var(--vermilion);
+  color: #FFFFFF;
+  padding: 5px 11px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.launch-exp-btn:hover {
+  background: #AD3F1D;
+}
+
+/* Chapter 05: Papers & Citations Reading Room */
+.papers-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.papers-count {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.paper-list {
+  display: grid;
+  border-top: 1px solid var(--rule);
+}
+
+.paper-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.paper-row.highlighted {
+  background: #FCF7F4;
+}
+
+.paper-meta-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.paper-year {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.paper-cat {
+  font: 9px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 2px 5px;
+  border-radius: 2px;
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
+  background: var(--paper);
+}
+
+.paper-cat.cat-vlm {
+  color: var(--prussian);
+  border-color: #BDD0E2;
+  background: #EFF4F9;
+}
+
+.paper-cat.cat-vla {
+  color: var(--vermilion);
+  border-color: #EBC6B8;
+  background: #FCF1ED;
+}
+
+.paper-cat.cat-control {
+  color: var(--teal);
+  border-color: #B2D4CC;
+  background: #F2F9F7;
+}
+
+.paper-cat.cat-data {
+  color: var(--ochre);
+  border-color: #DFC89E;
+  background: #FBF7EF;
+}
+
+.paper-title-line a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 16.5px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.paper-title-line a:hover {
+  color: var(--vermilion);
+  text-decoration: underline;
+}
+
+.paper-authors {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ink-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.paper-arxiv {
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
+}
+
+.paper-takeaway {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* Chapter Pager Footer */
+.chapter-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.pager-next {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* Floating Non-Modal Citation Peek Card */
+.cite-peek {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  width: min(390px, calc(100vw - 32px));
+  background: var(--surface);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 32px rgba(20, 20, 19, 0.14);
+  z-index: 40;
+  display: grid;
+  gap: 7px;
+}
+
+.cite-peek-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cite-peek h4 {
+  margin: 0;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.cite-peek-authors {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.cite-peek-body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.cite-peek-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.cite-peek-actions a {
+  text-decoration: none;
+}
+
+@media (max-width: 960px) {
+  .learn-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .learn-rail {
+    position: static;
+  }
+
+  .chapter-nav {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+
+  .concept-grid,
+  .experiment-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chapter-sheet {
+    padding: 20px 18px;
+  }
+}

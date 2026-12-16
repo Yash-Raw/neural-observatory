@@ -40,8 +40,13 @@ npm run dev
 ```
 Open http://127.0.0.1:5173.
 
-## What You Can Observe & Test
-- **Closed-Loop Sequential Procedure (`POST /api/episode`)**: Every single timestep (`NAVIGATE → DESCEND → GRASP → LIFT → DONE`, plus `PUSH_SLIDE` and `HOLD`) runs a real PyTorch forward pass on the updated camera frame, natural-language instruction, and robot arm proprioception (`arm_x, arm_y, arm_z, gripper, contact`) to emit continuous motor commands `(ΔX, ΔY, ΔZ, Gripper)` and phase decisions.
+## What You Can Learn & Test
+- **Interactive VLM & VLA Field Guide (`Field Guide` tab)**:
+  - **01 · How VLMs See & Read**: Visual patching, contrastive alignment (`CLIP`, `SigLIP`), and interactive Prefix-MLP (`LLaVA`, `PaliGemma`) vs. Cross-Attention (`Flamingo`, `BLIP-2`, `SeqVLA`) blueprint.
+  - **02 · From VLM to VLA**: Embodied proprioception and interactive comparison of Discrete Action Tokens (`RT-2`, `OpenVLA`, `FAST`), Continuous Flow-Matching Experts (`Diffusion Policy`, `π₀`), and Action Chunking + Real-Time Inpainting (`ACT`, `OpenVLA-OFT`, `RTC`).
+  - **03 · VLAs in Real Robotics**: Dual-System Fast & Slow control loops (`GR00T N1`, `Figure Helix`, `Gemini Robotics`, `SmolVLA`), cross-embodiment datasets (`Open X-Embodiment`, `DROID`), and expandable verified 8-model comparison table.
+  - **04 · Guided Lab Experiments & 05 · Papers Reading Room**: 1-click bridges into the Live 3D Lab + 26 verified primary paper citations with clickable arXiv links (full written synthesis in `docs/vlm-vla-research.md`).
+- **Closed-Loop Sequential Procedure (`POST /api/episode` · `Live Lab` tab)**: Every single timestep (`NAVIGATE → DESCEND → GRASP → LIFT → DONE`, plus `PUSH_SLIDE` and `HOLD`) runs a real PyTorch forward pass on the updated camera frame, natural-language instruction, and robot arm proprioception (`arm_x, arm_y, arm_z, gripper, contact`) to emit continuous motor commands `(ΔX, ΔY, ΔZ, Gripper)` and phase decisions.
 - **01 · 3D Physical Workspace & Perception (`Three.js` / `React Three Fiber` / `Drei`)**:
   - Articulated 3D robotic arm driven by real-time 3D inverse kinematics over a studio desk with ceramic cup, block, and lathe-turned bowl, casting physical directional shadows.
   - Three live 3D camera views: **3D Studio** (orbit/zoom), **Overhead Cam** (VLM perspective), and **Wrist POV** (real 3D eye-in-hand camera mounted beneath the gripper jaws looking straight down at the cup).
