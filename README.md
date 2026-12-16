@@ -1,0 +1,59 @@
+# Neural Observatory (`SeqVLA`)
+
+A Mac-first live interactive microscope showing how a Vision-Language-Action (VLM/VLA) neural network perceives a cup on a desk through a camera, fires individual neurons step by step across an entire manipulation sequence, and makes closed-loop robotic arm decisions.
+
+## Requirements
+- macOS (Apple Silicon MPS accelerated, with automatic CPU fallback)
+- Python 3.10–3.12
+- Node.js 20+
+
+## Quick Start
+
+### 1. Backend (Terminal 1)
+```bash
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+Health check: http://127.0.0.1:8000/health
+
+Optional re-training and functional neuron probing (`app/micro_vla_weights.pt` and `app/neuron_labels.json`):
+```bash
+python -m app.train
+python -m app.probe
+```
+
+Tests:
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests
+```
+
+### 2. Frontend (Terminal 2)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open http://127.0.0.1:5173.
+
+## What You Can Observe & Test
+- **Closed-Loop Sequential Procedure (`POST /api/episode`)**: Every single timestep (`NAVIGATE → DESCEND → GRASP → LIFT → DONE`, plus `PUSH_SLIDE` and `HOLD`) runs a real PyTorch forward pass on the updated camera frame, natural-language instruction, and robot arm proprioception (`arm_x, arm_y, arm_z, gripper, contact`) to emit continuous motor commands `(ΔX, ΔY, ΔZ, Gripper)` and phase decisions.
+- **01 · 3D Physical Workspace & Perception (`Three.js` / `React Three Fiber` / `Drei`)**:
+  - Articulated 3D robotic arm driven by real-time 3D inverse kinematics over a studio desk with ceramic cup, block, and lathe-turned bowl, casting physical directional shadows.
+  - Three live 3D camera views: **3D Studio** (orbit/zoom), **Overhead Cam** (VLM perspective), and **Wrist POV** (real 3D eye-in-hand camera mounted beneath the gripper jaws looking straight down at the cup).
+  - Click any object on the desk to reposition it and re-run the closed-loop VLM; toggle per-head and per-word spatial cross-attention (`Combined`, `Head 1`, `Head 2`, `"red"`, `"cup"`, `"pick"`) projected directly onto the 3D desk plane.
+- **02 · VLM Attribution Circuit (`d3-shape` Bézier Blueprint)**:
+  - Anthropic Circuits / Distill.pub-inspired drafting blueprint (`Input Tokens → Fusion & Arm State → Layer 1 (24) → Layer 2 (16) → Phase & Motor Heads`) with smooth cubic Bézier attribution curves encoding exact `wᵢ·xᵢ` contributions and backward causal path tracing.
+- **03 · Sequence Recording & Telemetry Workbench (`Apache ECharts` + `react-resizable-panels`)**:
+  - Resizable split-pane layout with a Canvas-accelerated **Sequence Neuron Waterfall Heatmap** (sorted by peak firing step with a synchronized playhead and 1-click causal knockout rail), **Motor & Altitude Telemetry** time-series chart, and inline **Vision Patches & Cross-Attention** specimens.
+- **Specimen Inspector & Live Causal Neuron Ablation**:
+  - Click any neuron to inspect its exact `z = Σ(wᵢ·xᵢ) + b → ReLU/Tanh/Sigmoid(z)` calculation at the active timestep, its temporal activation sparkline, and **Natural / Silence (0.0) / Boost (2.5)** causal intervention controls.
+
+## Notes
+`SeqVLA` is a compact PyTorch Vision-Language-Action model trained on synthetic closed-loop tabletop manipulation states (`backend/app/train.py`). All feature maps, cross-attention grids, neuron activations, causal traces, exact additive weight terms, and ablation rollouts come directly from real PyTorch weights and forward hooks.
+
+This is a simulation-only interpretability tool and does not connect to or actuate physical robot hardware.
