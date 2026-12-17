@@ -23,6 +23,7 @@ import {
 } from "../data/curriculum";
 import {
   DualSystemRoboticsDiagram,
+  RoboticsShiftDiagram,
   VlaActionDecoderDiagram,
   VlmBridgeDiagram,
 } from "./ConceptDiagrams";
@@ -43,7 +44,7 @@ const NAV_ORDER: { id: ChapterId; index: string; title: string; meta: string }[]
   })),
   {
     id: "papers",
-    index: "05",
+    index: "06",
     title: "Papers & Citations",
     meta: `${PAPER_LIST.length} refs`,
   },
@@ -54,6 +55,7 @@ const CATEGORY_LABELS: Record<"all" | PaperCategory, string> = {
   vlm: "VLM Foundations",
   control: "Action & Control",
   vla: "VLA Systems",
+  reasoning: "Reasoning & RL",
   data: "Datasets",
 };
 
@@ -64,6 +66,7 @@ export default function LearnStudio({
   onOpenLab,
 }: Props) {
   const [deepDiveOpen, setDeepDiveOpen] = useState(false);
+  const [deepDiveTabIdx, setDeepDiveTabIdx] = useState(0);
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
   const [paperFilter, setPaperFilter] = useState<"all" | PaperCategory>("all");
 
@@ -83,9 +86,15 @@ export default function LearnStudio({
 
   const activePaper = selectedPaperId ? PAPERS[selectedPaperId] ?? null : null;
 
+  const activeDeepTab =
+    chapterSpec && chapterSpec.deepDiveTabs.length > 0
+      ? chapterSpec.deepDiveTabs[Math.min(deepDiveTabIdx, chapterSpec.deepDiveTabs.length - 1)]
+      : null;
+
   function handleSwitchChapter(next: ChapterId) {
     onSelectChapter(next);
     setDeepDiveOpen(false);
+    setDeepDiveTabIdx(0);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -94,7 +103,7 @@ export default function LearnStudio({
       {/* Left Sticky Field Guide Navigation */}
       <aside className="learn-rail" aria-label="Curriculum chapters">
         <div className="rail-title-block">
-          <span className="eyebrow">FIELD GUIDE · 15 MIN TOTAL</span>
+          <span className="eyebrow">FIELD GUIDE · 18 MIN TOTAL</span>
           <h2>VLM &amp; VLA in Robotics</h2>
         </div>
 
@@ -134,10 +143,10 @@ export default function LearnStudio({
         {activeChapter === "papers" ? (
           <section className="chapter-sheet">
             <header className="chapter-head">
-              <span className="eyebrow">CHAPTER 05 · PRIMARY SOURCES</span>
+              <span className="eyebrow">CHAPTER 06 · PRIMARY SOURCES</span>
               <h2>Cited Papers &amp; Reading Room</h2>
               <p className="chapter-lead">
-                Every architectural claim and benchmark in this guide comes directly from the primary papers below. Click any title to open the paper on arXiv.
+                Every architectural claim, equation, and benchmark in this guide comes directly from the primary papers below. Click any title to open the paper on arXiv.
               </p>
             </header>
 
@@ -202,11 +211,14 @@ export default function LearnStudio({
               {chapterSpec.id === "vla" && (
                 <VlaActionDecoderDiagram onSelectPaper={setSelectedPaperId} />
               )}
+              {chapterSpec.id === "solving" && (
+                <RoboticsShiftDiagram onSelectPaper={setSelectedPaperId} />
+              )}
               {chapterSpec.id === "robotics" && (
                 <DualSystemRoboticsDiagram onSelectPaper={setSelectedPaperId} />
               )}
 
-              {/* 3 Calm Scannable Concept Blocks (Chapters 01–03) */}
+              {/* 3 Calm Scannable Concept Blocks (Chapters 01–04) */}
               {chapterSpec.points.length > 0 && (
                 <div className="concept-grid">
                   {chapterSpec.points.map((pt) => (
@@ -236,7 +248,7 @@ export default function LearnStudio({
                 </div>
               )}
 
-              {/* Chapter 04: 4 Guided Lab Experiments */}
+              {/* Chapter 05: 4 Guided Lab Experiments */}
               {chapterSpec.id === "lab" && (
                 <div className="experiment-grid">
                   {LAB_PRESET_LIST.map((exp, idx) => (
@@ -282,97 +294,125 @@ export default function LearnStudio({
                 </div>
               )}
 
-              {/* Progressive Disclosure: Collapsed "Go Deeper" Drawer */}
-              <div className="deep-dive-box">
-                <button
-                  type="button"
-                  className="deep-dive-toggle"
-                  onClick={() => setDeepDiveOpen((o) => !o)}
-                  aria-expanded={deepDiveOpen}
-                >
-                  <span>
-                    <BookOpen size={13} />
-                    <strong>Go Deeper:</strong> {chapterSpec.deepDiveTitle}
-                  </span>
-                  {deepDiveOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                </button>
+              {/* Progressive Disclosure: Collapsed Tabbed "Go Deeper" Drawer */}
+              {activeDeepTab && (
+                <div className="deep-dive-box">
+                  <button
+                    type="button"
+                    className="deep-dive-toggle"
+                    onClick={() => setDeepDiveOpen((o) => !o)}
+                    aria-expanded={deepDiveOpen}
+                  >
+                    <span>
+                      <BookOpen size={13} />
+                      <strong>Go Deeper:</strong> {chapterSpec.deepDiveTitle}
+                    </span>
+                    <span className="deep-dive-meta">
+                      {chapterSpec.deepDiveTabs.length > 1 && (
+                        <small className="mono">{chapterSpec.deepDiveTabs.length} tabs</small>
+                      )}
+                      {deepDiveOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                    </span>
+                  </button>
 
-                {deepDiveOpen && (
-                  <div className="deep-dive-body">
-                    {chapterSpec.deepDiveItems.map((item) => (
-                      <div key={item.heading} className="deep-dive-item">
-                        <h4>{item.heading}</h4>
-                        <p>{item.body}</p>
-                        {item.paperIds && item.paperIds.length > 0 && (
-                          <div className="cite-chip-row">
-                            {item.paperIds.map((pid) => {
-                              const ref = PAPERS[pid];
-                              if (!ref) return null;
-                              return (
-                                <button
-                                  type="button"
-                                  key={pid}
-                                  className="cite-chip"
-                                  onClick={() => setSelectedPaperId(pid)}
-                                >
-                                  {ref.citeLabel}
-                                </button>
-                              );
-                            })}
+                  {deepDiveOpen && (
+                    <div className="deep-dive-body">
+                      {chapterSpec.deepDiveTabs.length > 1 && (
+                        <div className="deep-dive-tabs" role="tablist" aria-label="Deep dive topics">
+                          {chapterSpec.deepDiveTabs.map((tab, idx) => (
+                            <button
+                              type="button"
+                              role="tab"
+                              key={tab.id}
+                              aria-selected={deepDiveTabIdx === idx}
+                              className={deepDiveTabIdx === idx ? "active" : ""}
+                              onClick={() => setDeepDiveTabIdx(idx)}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="deep-dive-stack">
+                        {activeDeepTab.items.map((item) => (
+                          <div key={item.heading} className="deep-dive-item">
+                            <h4>{item.heading}</h4>
+                            {item.formula && (
+                              <div className="formula-block mono">{item.formula}</div>
+                            )}
+                            <p>{item.body}</p>
+                            {item.paperIds && item.paperIds.length > 0 && (
+                              <div className="cite-chip-row">
+                                {item.paperIds.map((pid) => {
+                                  const ref = PAPERS[pid];
+                                  if (!ref) return null;
+                                  return (
+                                    <button
+                                      type="button"
+                                      key={pid}
+                                      className={`cite-chip ${selectedPaperId === pid ? "active" : ""}`}
+                                      onClick={() => setSelectedPaperId(pid)}
+                                    >
+                                      {ref.citeLabel}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                        {activeDeepTab.showModelTable && (
+                          <div className="model-table-wrap">
+                            <table className="model-table">
+                              <thead>
+                                <tr>
+                                  <th>Model</th>
+                                  <th>Backbone</th>
+                                  <th>Action Head</th>
+                                  <th>Control Rate / Scale</th>
+                                  <th>Weights</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {VLA_MODEL_TABLE.map((row) => (
+                                  <tr key={row.name}>
+                                    <td>
+                                      <button
+                                        type="button"
+                                        className="table-cite-link"
+                                        onClick={() => setSelectedPaperId(row.paperId)}
+                                      >
+                                        {row.name}
+                                      </button>
+                                      <small className="mono"> {row.year}</small>
+                                    </td>
+                                    <td>{row.backbone}</td>
+                                    <td>{row.actionHead}</td>
+                                    <td className="mono">{row.speedOrScale}</td>
+                                    <td>
+                                      <span
+                                        className={`weight-pill ${
+                                          row.openWeights === "Open" ? "open" : "closed"
+                                        }`}
+                                      >
+                                        {row.openWeights}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
                           </div>
                         )}
                       </div>
-                    ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
-                    {/* Verified Model Landscape Table (inside Chapter 03 Deep Dive only) */}
-                    {chapterSpec.id === "robotics" && (
-                      <div className="model-table-wrap">
-                        <table className="model-table">
-                          <thead>
-                            <tr>
-                              <th>Model</th>
-                              <th>Backbone</th>
-                              <th>Action Head</th>
-                              <th>Control Rate / Scale</th>
-                              <th>Weights</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {VLA_MODEL_TABLE.map((row) => (
-                              <tr key={row.name}>
-                                <td>
-                                  <button
-                                    type="button"
-                                    className="table-cite-link"
-                                    onClick={() => setSelectedPaperId(row.paperId)}
-                                  >
-                                    {row.name}
-                                  </button>
-                                  <small className="mono"> {row.year}</small>
-                                </td>
-                                <td>{row.backbone}</td>
-                                <td>{row.actionHead}</td>
-                                <td className="mono">{row.speedOrScale}</td>
-                                <td>
-                                  <span
-                                    className={`weight-pill ${
-                                      row.openWeights === "Open" ? "open" : "closed"
-                                    }`}
-                                  >
-                                    {row.openWeights}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Bridge to Live Lab (Chapters 01–03) */}
+              {/* Bridge to Live Lab (Chapters 01–04) */}
               {chapterSpec.id !== "lab" && (
                 <div className="lab-bridge-strip">
                   <div>

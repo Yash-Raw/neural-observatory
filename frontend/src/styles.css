@@ -1674,6 +1674,12 @@ code,
   fill: var(--ochre);
 }
 
+.bp-mono-crimson {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  fill: var(--crimson);
+}
+
 .bp-mono-ink {
   font: 10px 'IBM Plex Mono', monospace;
   font-weight: 600;
@@ -1818,12 +1824,69 @@ code,
   gap: 7px;
 }
 
+.deep-dive-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-3);
+}
+
+.deep-dive-meta small {
+  font-size: 10px;
+}
+
 .deep-dive-body {
-  padding: 16px;
+  padding: 0;
   border-top: 1px solid var(--rule);
   background: var(--surface);
+}
+
+.deep-dive-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.deep-dive-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 9px 10px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.deep-dive-tabs button:hover {
+  color: var(--ink);
+}
+
+.deep-dive-tabs button.active {
+  color: var(--ink);
+  border-bottom-color: var(--vermilion);
+}
+
+.deep-dive-stack {
+  padding: 16px;
   display: grid;
   gap: 16px;
+}
+
+.formula-block {
+  margin: 0 0 8px;
+  padding: 8px 11px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-left: 2.5px solid var(--prussian);
+  border-radius: 2px;
+  font-size: 11.5px;
+  color: var(--ink);
+  overflow-x: auto;
+  white-space: nowrap;
 }
 
 .deep-dive-item h4 {
@@ -2097,6 +2160,12 @@ code,
   color: var(--ochre);
   border-color: #DFC89E;
   background: #FBF7EF;
+}
+
+.paper-cat.cat-reasoning {
+  color: #6B428A;
+  border-color: #D2C0E0;
+  background: #F7F2FA;
 }
 
 .paper-title-line a {

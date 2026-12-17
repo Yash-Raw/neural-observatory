@@ -729,3 +729,170 @@ export function DualSystemRoboticsDiagram({ onSelectPaper }: { onSelectPaper: Ci
     </figure>
   );
 }
+
+/* ============================================================================
+ * 04 · How VLAs Solve Robotics (Classical Stack vs. VLA Paradigm Explorer)
+ * ========================================================================== */
+type BottleneckId = "pipeline" | "data" | "planning" | "dexterity" | "ceiling";
+
+type BottleneckSpec = {
+  tab: string;
+  classicSteps: [string, string, string];
+  classicFail: string;
+  vlaSteps: [string, string, string];
+  vlaWin: string;
+  badge: string;
+  impact: string;
+  papers: string[];
+};
+
+const BOTTLENECKS: Record<BottleneckId, BottleneckSpec> = {
+  pipeline: {
+    tab: "Brittle Pipeline",
+    classicSteps: ["RGB-D → 6D CAD Pose", "RRT Motion Planner", "Open-Loop PID"],
+    classicFail: "2cm pose error or crumpled cloth crashes entire chain",
+    vlaSteps: ["Raw RGB + Language", "Unified VLM Backbone", "Closed-Loop Flow Policy"],
+    vlaWin: "No CAD mesh needed; reacts continuously every tick",
+    badge: "END-TO-END VISUOMOTOR",
+    impact:
+      "Collapses brittle perception → pose → planning cascades into one differentiable policy—unlocking deformable laundry folding and cluttered tabletop manipulation.",
+    papers: ["diffusion_policy", "pi0"],
+  },
+  data: {
+    tab: "Data Scarcity",
+    classicSteps: ["10k Demos / 1 Task", "Single Robot Arm", "Zero Cross-Reuse"],
+    classicFail: "New robot or kitchen forces starting from scratch",
+    vlaSteps: ["Web VLM Pretraining", "OXE + DROID + Sim", "Few-Shot Adaptation"],
+    vlaWin: "Positive transfer across 22+ robot embodiments",
+    badge: "CROSS-EMBODIMENT SCALE",
+    impact:
+      "Web vision-language pretraining supplies object semantics for free, while pooling 1M+ multi-robot trajectories (OXE) and 564 real scenes (DROID) slashes per-task demo needs.",
+    papers: ["oxe", "droid", "rdt1b", "groot_n1"],
+  },
+  planning: {
+    tab: "Open-World Plan",
+    classicSteps: ["Hardcoded FSM", "Fixed Object IDs", "No Recovery Logic"],
+    classicFail: "Cannot parse 'tidy the counter' or recover on slip",
+    vlaSteps: ["Embodied Reasoning", "Visual CoT + Subgoals", "Reactive Re-Planning"],
+    vlaWin: "+28% generalization (ECoT) with zero extra robot data",
+    badge: "SEMANTIC REASONING",
+    impact:
+      "Embodied Chain-of-Thought (ECoT), Gemini Robotics-ER, and π₀.₅ decompose open-ended human instructions into grounded 3D subgoals and recover live when objects move.",
+    papers: ["saycan", "palme", "ecot", "pi05"],
+  },
+  dexterity: {
+    tab: "Contact & Cloth",
+    classicSteps: ["Rigid Kinematics", "MSE Regression", "1-Step Imitation"],
+    classicFail: "Averages left/right paths into obstacle; stutters",
+    vlaSteps: ["Flow / Diffusion Expert", "16–50 Step Chunks", "50–200 Hz Async (RTC)"],
+    vlaWin: "Commits cleanly to one mode with smooth compliance",
+    badge: "GENERATIVE DEXTERITY",
+    impact:
+      "Diffusion & Flow Matching capture multimodal trajectories (+46.9% gain) while Action Chunking and Real-Time Inpainting (RTC) deliver smooth 50–200 Hz bimanual control.",
+    papers: ["diffusion_policy", "act", "pi0", "rtc"],
+  },
+  ceiling: {
+    tab: "Imitation Ceiling",
+    classicSteps: ["Teleop Demos Only", "Behavior Cloning", "Compounding Drift"],
+    classicFail: "Never exceeds human teleop speed; repeats errors",
+    vlaSteps: ["Offline RL Pretrain", "Autonomous Rollouts", "RECAP Corrections"],
+    vlaWin: ">2× throughput & ~50% fewer failures (π*₀.₆)",
+    badge: "LEARNING FROM EXPERIENCE",
+    impact:
+      "Advantage-conditioned RL (π*₀.₆ RECAP) learns from autonomous deployments and brief human interventions—allowing VLAs to improve past demonstration quality.",
+    papers: ["pi06", "pi05"],
+  },
+};
+
+export function RoboticsShiftDiagram({ onSelectPaper }: { onSelectPaper: CiteHandler }) {
+  const [selected, setSelected] = useState<BottleneckId>("pipeline");
+  const spec = BOTTLENECKS[selected];
+
+  return (
+    <figure className="blueprint-card">
+      <div className="blueprint-top">
+        <div>
+          <span className="eyebrow">PARADIGM SHIFT · SELECT A CLASSICAL BOTTLENECK</span>
+          <h4>Classical Robotics Stack vs. VLA Architecture</h4>
+        </div>
+        <div className="seg-group" role="group" aria-label="Robotics bottleneck comparison">
+          {(Object.keys(BOTTLENECKS) as BottleneckId[]).map((id) => (
+            <button
+              type="button"
+              key={id}
+              className={selected === id ? "active" : ""}
+              onClick={() => setSelected(id)}
+            >
+              {BOTTLENECKS[id].tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <svg viewBox="0 0 760 228" className="blueprint-svg" role="img" aria-label="Classical robotics versus VLA comparison diagram">
+        <defs>
+          <marker id="sh-fail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 2 L 8 5 L 1 8 z" fill="#B8333D" />
+          </marker>
+          <marker id="sh-win" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 2 L 8 5 L 1 8 z" fill="#1A6B5C" />
+          </marker>
+        </defs>
+
+        {/* Top Lane: Classical Robotics */}
+        <rect x="20" y="14" width="720" height="88" rx="3" fill="#FDF6F6" stroke="#E5B9BD" strokeWidth="1.2" />
+        <text x="36" y="33" className="bp-mono-crimson">CLASSICAL ROBOTICS STACK · WHERE IT BREAKS</text>
+
+        <rect x="36" y="44" width="166" height="32" rx="2" fill="#FFFFFF" stroke="#D9A7AC" />
+        <text x="119" y="64" textAnchor="middle" className="bp-title">{spec.classicSteps[0]}</text>
+        <line x1="205" y1="60" x2="232" y2="60" stroke="#B8333D" strokeWidth="1.3" markerEnd="url(#sh-fail)" />
+
+        <rect x="238" y="44" width="166" height="32" rx="2" fill="#FFFFFF" stroke="#D9A7AC" />
+        <text x="321" y="64" textAnchor="middle" className="bp-title">{spec.classicSteps[1]}</text>
+        <line x1="407" y1="60" x2="434" y2="60" stroke="#B8333D" strokeWidth="1.3" markerEnd="url(#sh-fail)" />
+
+        <rect x="440" y="44" width="166" height="32" rx="2" fill="#FFFFFF" stroke="#D9A7AC" />
+        <text x="523" y="64" textAnchor="middle" className="bp-title">{spec.classicSteps[2]}</text>
+
+        <rect x="616" y="44" width="110" height="32" rx="2" fill="#B8333D" />
+        <text x="671" y="64" textAnchor="middle" className="bp-micro" style={{ fill: "#FFFFFF", fontWeight: 600 }}>
+          FAILURE POINT
+        </text>
+        <text x="36" y="92" className="bp-sub" style={{ fill: "#8F252D" }}>
+          ✕ {spec.classicFail}
+        </text>
+
+        {/* Bottom Lane: VLA Paradigm */}
+        <rect x="20" y="118" width="720" height="94" rx="3" fill="#F2F9F7" stroke="#A8CFC7" strokeWidth="1.4" />
+        <text x="36" y="138" className="bp-mono-teal">VLA PARADIGM · HOW IT SOLVES IT</text>
+
+        <rect x="36" y="149" width="166" height="32" rx="2" fill="#FFFFFF" stroke="#99C7BD" />
+        <text x="119" y="169" textAnchor="middle" className="bp-title">{spec.vlaSteps[0]}</text>
+        <line x1="205" y1="165" x2="232" y2="165" stroke="#1A6B5C" strokeWidth="1.4" markerEnd="url(#sh-win)" />
+
+        <rect x="238" y="149" width="166" height="32" rx="2" fill="#FCF1ED" stroke="#C84B24" strokeWidth="1.3" />
+        <text x="321" y="169" textAnchor="middle" className="bp-title">{spec.vlaSteps[1]}</text>
+        <line x1="407" y1="165" x2="434" y2="165" stroke="#1A6B5C" strokeWidth="1.4" markerEnd="url(#sh-win)" />
+
+        <rect x="440" y="149" width="166" height="32" rx="2" fill="#FFFFFF" stroke="#1A6B5C" strokeWidth="1.3" />
+        <text x="523" y="169" textAnchor="middle" className="bp-title">{spec.vlaSteps[2]}</text>
+
+        <rect x="616" y="149" width="110" height="32" rx="2" fill="#1A6B5C" />
+        <text x="671" y="169" textAnchor="middle" className="bp-micro" style={{ fill: "#FFFFFF", fontWeight: 600 }}>
+          BREAKTHROUGH
+        </text>
+        <text x="36" y="201" className="bp-sub" style={{ fill: "#145246", fontWeight: 500 }}>
+          ✓ {spec.vlaWin}
+        </text>
+      </svg>
+
+      <figcaption className="blueprint-caption">
+        <div className="blueprint-caption-main">
+          <span className="bp-badge">{spec.badge}</span>
+          <span>{spec.impact}</span>
+        </div>
+        <InlineCiteChips ids={spec.papers} onSelectPaper={onSelectPaper} />
+      </figcaption>
+    </figure>
+  );
+}

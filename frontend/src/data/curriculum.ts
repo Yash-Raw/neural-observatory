@@ -1,6 +1,6 @@
 import type { AttentionSource, NeuronLayer } from "../types";
 
-export type PaperCategory = "vlm" | "control" | "vla" | "data";
+export type PaperCategory = "vlm" | "control" | "vla" | "reasoning" | "data";
 
 export type PaperRef = {
   id: string;
@@ -14,7 +14,7 @@ export type PaperRef = {
   takeaway: string;
 };
 
-export type ChapterId = "vlm" | "vla" | "robotics" | "lab" | "papers";
+export type ChapterId = "vlm" | "vla" | "solving" | "robotics" | "lab" | "papers";
 
 export type SceneKey = "single_cup" | "cluttered" | "cup_vs_bowl";
 
@@ -39,6 +39,20 @@ export type ChapterPoint = {
   paperIds: string[];
 };
 
+export type DeepDiveItem = {
+  heading: string;
+  formula?: string;
+  body: string;
+  paperIds?: string[];
+};
+
+export type DeepDiveTab = {
+  id: string;
+  label: string;
+  items: DeepDiveItem[];
+  showModelTable?: boolean;
+};
+
 export type ChapterSpec = {
   id: Exclude<ChapterId, "papers">;
   index: string;
@@ -48,7 +62,7 @@ export type ChapterSpec = {
   lead: string;
   points: ChapterPoint[];
   deepDiveTitle: string;
-  deepDiveItems: { heading: string; body: string; paperIds?: string[] }[];
+  deepDiveTabs: DeepDiveTab[];
   bridgePresetId: string;
   bridgeCta: string;
 };
@@ -86,6 +100,17 @@ export const PAPERS: Record<string, PaperRef> = {
     category: "vlm",
     takeaway: "Aligns images and captions into a shared embedding space via contrastive learning on 400M web pairs.",
   },
+  saycan: {
+    id: "saycan",
+    citeLabel: "Ahn '22",
+    title: "Do As I Can, Not As I Say: Grounding Language in Robotic Affordances (SayCan)",
+    authors: "Ahn, Brohan, Brown et al. (Google)",
+    year: 2022,
+    arxivId: "2204.01691",
+    url: "https://arxiv.org/abs/2204.01691",
+    category: "reasoning",
+    takeaway: "Grounds high-level LLM plans in physical robot feasibility by multiplying language scores with learned affordance values.",
+  },
   flamingo: {
     id: "flamingo",
     citeLabel: "Alayrac '22",
@@ -97,6 +122,17 @@ export const PAPERS: Record<string, PaperRef> = {
     category: "vlm",
     takeaway: "Bridges frozen vision encoders and LLMs using a Perceiver Resampler and gated cross-attention layers.",
   },
+  rt1: {
+    id: "rt1",
+    citeLabel: "Brohan '22",
+    title: "RT-1: Robotics Transformer for Real-World Control at Scale",
+    authors: "Brohan, Brown, Carbajal et al. (Google)",
+    year: 2022,
+    arxivId: "2212.06817",
+    url: "https://arxiv.org/abs/2212.06817",
+    category: "control",
+    takeaway: "Proved multi-task Transformers trained on 17 months of real robot data generalize across unseen objects.",
+  },
   blip2: {
     id: "blip2",
     citeLabel: "Li '23",
@@ -107,6 +143,28 @@ export const PAPERS: Record<string, PaperRef> = {
     url: "https://arxiv.org/abs/2301.12597",
     category: "vlm",
     takeaway: "Introduces a lightweight Q-Former with learnable queries to distill visual features for a frozen LLM.",
+  },
+  palme: {
+    id: "palme",
+    citeLabel: "Driess '23",
+    title: "PaLM-E: An Embodied Multimodal Language Model",
+    authors: "Driess, Xia, Sajjadi et al. (Google / TU Berlin)",
+    year: 2023,
+    arxivId: "2303.03378",
+    url: "https://arxiv.org/abs/2303.03378",
+    category: "reasoning",
+    takeaway: "Injects continuous visual and robot state sensors directly into a large LLM token stream for embodied sequential planning.",
+  },
+  diffusion_policy: {
+    id: "diffusion_policy",
+    citeLabel: "Chi '23",
+    title: "Diffusion Policy: Visuomotor Policy Learning via Action Diffusion",
+    authors: "Chi, Xu, Feng et al. (Columbia / MIT / TRI)",
+    year: 2023,
+    arxivId: "2303.04137",
+    url: "https://arxiv.org/abs/2303.04137",
+    category: "control",
+    takeaway: "Generates actions via conditional denoising (+46.9% avg. gain), cleanly handling multimodal trajectories.",
   },
   siglip: {
     id: "siglip",
@@ -140,50 +198,6 @@ export const PAPERS: Record<string, PaperRef> = {
     url: "https://arxiv.org/abs/2304.08485",
     category: "vlm",
     takeaway: "Shows a simple linear/MLP projector plus visual instruction tuning cleanly connects a vision encoder to an LLM.",
-  },
-  paligemma: {
-    id: "paligemma",
-    citeLabel: "Beyer '24",
-    title: "PaliGemma: A versatile 3B VLM for transfer",
-    authors: "Beyer, Steiner, Susano Pinto et al. (Google)",
-    year: 2024,
-    arxivId: "2407.07726",
-    url: "https://arxiv.org/abs/2407.07726",
-    category: "vlm",
-    takeaway: "Compact 3B open VLM (SigLIP-So400m + Gemma-2B) engineered for transfer to localization and robot VLAs.",
-  },
-  siglip2: {
-    id: "siglip2",
-    citeLabel: "Tschannen '25",
-    title: "SigLIP 2: Multilingual Vision-Language Encoders with Improved Localization and Dense Features",
-    authors: "Tschannen, Gritsenko, Wang et al. (Google)",
-    year: 2025,
-    arxivId: "2502.14786",
-    url: "https://arxiv.org/abs/2502.14786",
-    category: "vlm",
-    takeaway: "Adds captioning and self-distillation to SigLIP for sharper spatial localization and dense visual features.",
-  },
-  rt1: {
-    id: "rt1",
-    citeLabel: "Brohan '22",
-    title: "RT-1: Robotics Transformer for Real-World Control at Scale",
-    authors: "Brohan, Brown, Carbajal et al. (Google)",
-    year: 2022,
-    arxivId: "2212.06817",
-    url: "https://arxiv.org/abs/2212.06817",
-    category: "control",
-    takeaway: "Proved multi-task Transformers trained on 17 months of real robot data generalize across unseen objects.",
-  },
-  diffusion_policy: {
-    id: "diffusion_policy",
-    citeLabel: "Chi '23",
-    title: "Diffusion Policy: Visuomotor Policy Learning via Action Diffusion",
-    authors: "Chi, Xu, Feng et al. (Columbia / MIT / TRI)",
-    year: 2023,
-    arxivId: "2303.04137",
-    url: "https://arxiv.org/abs/2303.04137",
-    category: "control",
-    takeaway: "Generates actions via conditional denoising (+46.9% avg. gain), cleanly handling multimodal trajectories.",
   },
   act: {
     id: "act",
@@ -251,6 +265,39 @@ export const PAPERS: Record<string, PaperRef> = {
     category: "vla",
     takeaway: "7B open VLA fusing SigLIP + DINOv2 with Llama 2 (970k episodes, ~6 Hz); beat 55B RT-2-X by +16.5%.",
   },
+  paligemma: {
+    id: "paligemma",
+    citeLabel: "Beyer '24",
+    title: "PaliGemma: A versatile 3B VLM for transfer",
+    authors: "Beyer, Steiner, Susano Pinto et al. (Google)",
+    year: 2024,
+    arxivId: "2407.07726",
+    url: "https://arxiv.org/abs/2407.07726",
+    category: "vlm",
+    takeaway: "Compact 3B open VLM (SigLIP-So400m + Gemma-2B) engineered for transfer to localization and robot VLAs.",
+  },
+  ecot: {
+    id: "ecot",
+    citeLabel: "Zawalski '24",
+    title: "Robotic Control via Embodied Chain-of-Thought Reasoning (ECoT)",
+    authors: "Zawalski, Chen, Pertsch et al. (UC Berkeley / Stanford)",
+    year: 2024,
+    arxivId: "2407.08693",
+    url: "https://arxiv.org/abs/2407.08693",
+    category: "reasoning",
+    takeaway: "Trains VLAs to reason through plans, sub-tasks, and object bounding boxes before acting—boosting OpenVLA by +28% with zero extra robot data.",
+  },
+  rdt1b: {
+    id: "rdt1b",
+    citeLabel: "Liu '24",
+    title: "RDT-1B: a Diffusion Foundation Model for Bimanual Manipulation",
+    authors: "Liu, Wu, Li et al. (Tsinghua)",
+    year: 2024,
+    arxivId: "2410.07864",
+    url: "https://arxiv.org/abs/2410.07864",
+    category: "vla",
+    takeaway: "1.2B Robotics Diffusion Transformer with a unified physical action space tailored for dual-arm bimanual dexterity.",
+  },
   pi0: {
     id: "pi0",
     citeLabel: "Black '24",
@@ -272,6 +319,17 @@ export const PAPERS: Record<string, PaperRef> = {
     url: "https://arxiv.org/abs/2501.09747",
     category: "control",
     takeaway: "Compresses action chunks with DCT + BPE tokens, matching diffusion dexterity at up to 5× faster training.",
+  },
+  siglip2: {
+    id: "siglip2",
+    citeLabel: "Tschannen '25",
+    title: "SigLIP 2: Multilingual Vision-Language Encoders with Improved Localization and Dense Features",
+    authors: "Tschannen, Gritsenko, Wang et al. (Google)",
+    year: 2025,
+    arxivId: "2502.14786",
+    url: "https://arxiv.org/abs/2502.14786",
+    category: "vlm",
+    takeaway: "Adds captioning and self-distillation to SigLIP for sharper spatial localization and dense visual features.",
   },
   openvla_oft: {
     id: "openvla_oft",
@@ -338,6 +396,17 @@ export const PAPERS: Record<string, PaperRef> = {
     url: "https://arxiv.org/abs/2506.07339",
     category: "control",
     takeaway: "Inference-time async chunking that freezes imminent steps and inpaints the rest to eliminate latency pauses.",
+  },
+  pi06: {
+    id: "pi06",
+    citeLabel: "Amin '25",
+    title: "π*₀.₆: a VLA That Learns From Experience (RECAP)",
+    authors: "Physical Intelligence, Amin, Aniceto et al.",
+    year: 2025,
+    arxivId: "2511.14759",
+    url: "https://arxiv.org/abs/2511.14759",
+    category: "reasoning",
+    takeaway: "Advantage-conditioned RL (RECAP) on autonomous rollouts and human corrections—more than doubling throughput and halving failures.",
   },
   helix: {
     id: "helix",
@@ -439,17 +508,26 @@ export const VLA_MODEL_TABLE: VlaModelRow[] = [
     name: "OpenVLA",
     year: "2024",
     backbone: "SigLIP + DINOv2 + Llama 2 7B",
-    actionHead: "256-bin tokens (OFT: parallel)",
-    speedOrScale: "~6 Hz (RTX 4090) · 26× w/ OFT",
+    actionHead: "256-bin (OFT: parallel L1)",
+    speedOrScale: "~6 Hz (4090) · 26× w/ OFT",
     openWeights: "Open",
     paperId: "openvla",
   },
   {
-    name: "π₀ / π₀.₅",
+    name: "RDT-1B",
+    year: "2024",
+    backbone: "SigLIP + T5-XXL (1.2B DiT)",
+    actionHead: "Bimanual Diffusion Transformer",
+    speedOrScale: "Unified physical action space",
+    openWeights: "Open",
+    paperId: "rdt1b",
+  },
+  {
+    name: "π₀ / π₀.₅ / π*₀.₆",
     year: "2024–25",
     backbone: "PaliGemma-3B",
-    actionHead: "300M Flow-Matching Expert",
-    speedOrScale: "Up to 50 Hz · 50-step chunks",
+    actionHead: "300M Flow Expert (+ RECAP RL)",
+    speedOrScale: "50 Hz · >2× throughput w/ RL",
     openWeights: "Open",
     paperId: "pi0",
   },
@@ -519,16 +597,52 @@ export const CHAPTERS: ChapterSpec[] = [
         paperIds: ["llava", "paligemma", "flamingo", "blip2"],
       },
     ],
-    deepDiveTitle: "Why robotics VLAs often fuse two vision encoders",
-    deepDiveItems: [
+    deepDiveTitle: "Math, dual vision encoders & SeqVLA tensor shapes",
+    deepDiveTabs: [
       {
-        heading: "Semantics vs. 3D Geometry",
-        body: "Contrastive encoders like SigLIP know what a 'ceramic mug' means, but can blur fine spatial geometry. OpenVLA concatenates SigLIP with self-supervised DINOv2 patches so the robot knows both object identity and exact table coordinates.",
-        paperIds: ["siglip", "dinov2", "openvla"],
+        id: "math",
+        label: "Math & Loss",
+        items: [
+          {
+            heading: "Patch Tokenization Shapes",
+            formula: "Image (H × W × 3)  →  N = (H/P)·(W/P) patches  →  z₀ = [x_p·E] + E_pos",
+            body: "A 224×224 RGB image split into 16×16 patches produces 196 visual tokens. High-resolution robotics cameras (e.g. 384×384 or multi-view) quickly generate 500–1,000+ visual tokens, making visual token compression critical for control latency.",
+            paperIds: ["vit"],
+          },
+          {
+            heading: "Why SigLIP Replaced CLIP in Modern VLAs",
+            formula: "L_SigLIP = −(1/|B|) Σ_{i,j} log σ( y_ij · (t · x_i·y_j + b) ),  y_ij ∈ {−1, +1}",
+            body: "CLIP normalizes softmax across every image-text pair in a giant global batch. SigLIP treats each pair as an independent binary classification problem—eliminating cross-GPU all-gather bottlenecks and yielding stronger dense transfer.",
+            paperIds: ["clip", "siglip", "siglip2"],
+          },
+        ],
       },
       {
-        heading: "How this maps to SeqVLA in our Live Lab",
-        body: "SeqVLA runs a compact CNN down to an 8×8 patch grid (64 patches) and uses 2-head language-to-vision cross-attention—letting you click every word ('red', 'cup') and inspect exactly where it attends on the 3D desk.",
+        id: "spatial",
+        label: "Spatial Vision",
+        items: [
+          {
+            heading: "The Semantics vs. 3D Geometry Split",
+            body: "Contrastive encoders like SigLIP recognize what a 'ceramic mug' is, but language supervision alone blurs exact 3D boundaries and surface normals. OpenVLA concatenates SigLIP with self-supervised DINOv2 patches channel-wise so the policy sees both object identity and precise grasp geometry.",
+            paperIds: ["siglip", "dinov2", "openvla"],
+          },
+          {
+            heading: "Prefix Projection vs. Query Bottlenecks",
+            body: "LLaVA and PaliGemma feed every patch token directly into LLM self-attention (high spatial fidelity, higher compute). Flamingo and BLIP-2 compress frames through cross-attention or learned queries—ideal when ingesting long multi-frame video histories.",
+            paperIds: ["llava", "paligemma", "flamingo", "blip2"],
+          },
+        ],
+      },
+      {
+        id: "seqvla",
+        label: "In SeqVLA",
+        items: [
+          {
+            heading: "Transparent 8×8 Patch Cross-Attention",
+            formula: "3×32×32 RGB → Conv1 (8×16×16) → Conv2 (16×8×8) = 64 spatial patches",
+            body: "SeqVLA runs two learned attention heads (Q·Kᵀ/√8) querying those 64 patches with your natural-language prompt—and also computes per-word spatial attention maps so you can click 'red' vs 'cup' in the Live Lab.",
+          },
+        ],
       },
     ],
     bridgePresetId: "grounding",
@@ -561,72 +675,230 @@ export const CHAPTERS: ChapterSpec[] = [
         paperIds: ["act", "openvla_oft", "rtc"],
       },
     ],
-    deepDiveTitle: "Why naive regression fails on grasps (the multimodal trap)",
-    deepDiveItems: [
+    deepDiveTitle: "Flow-matching math, multimodal traps & chunking equations",
+    deepDiveTabs: [
       {
-        heading: "Averaging two good paths creates one collision",
-        body: "If demonstrations go either left OR right around an obstacle, standard MSE regression outputs their average—straight into the obstacle. Diffusion Policy and Flow Matching learn a full conditional distribution and commit cleanly to one valid trajectory (+46.9% average gain).",
-        paperIds: ["diffusion_policy", "pi0"],
+        id: "math",
+        label: "Action Math",
+        items: [
+          {
+            heading: "Quantile Binning (OpenVLA) vs. DCT+BPE Compression (FAST)",
+            formula: "bin(a) = clip( ⌊255 · (a − q₀.₀₁) / (q₀.₉₉ − q₀.₀₁)⌋, 0, 255 )",
+            body: "OpenVLA maps the 1st–99th training quantiles into 256 bins (ignoring outlier spikes) and repurposes 256 rare Llama 2 tokens. For 50 Hz trajectories, FAST replaces per-step binning with Discrete Cosine Transform + BPE compression—cutting training time up to 5×.",
+            paperIds: ["openvla", "fast"],
+          },
+          {
+            heading: "Conditional Flow Matching Objective (π₀)",
+            formula: "L_FM = E[ ‖ v_θ(A^τ, τ | o_t, l, q_t) − (A − ε) ‖² ],   A^τ = τ·A + (1−τ)·ε",
+            body: "Instead of discretizing motors, π₀ trains a 300M Action Expert to predict the continuous velocity vector transforming random Gaussian noise ε into a smooth 50-step action chunk A over 10 Euler ODE integration steps.",
+            paperIds: ["pi0"],
+          },
+        ],
       },
       {
-        heading: "Closed-loop readouts in SeqVLA",
-        body: "At every timestep, SeqVLA concatenates attended visual features, language intent, and 5-dim arm state [x, y, z, gripper, contact] into a 25-dim vector, then emits both a discrete phase (NAVIGATE → GRASP → LIFT) and continuous motor deltas (ΔX, ΔY, ΔZ, Gripper).",
+        id: "multimodal",
+        label: "Multimodal & Chunking",
+        items: [
+          {
+            heading: "The Mode-Averaging Collision Trap",
+            body: "When human demos go either left OR right around an obstacle, standard MSE regression outputs their mathematical average—driving straight into the obstacle. Diffusion Policy and Flow Matching sample from the true multi-modal distribution (+46.9% average gain).",
+            paperIds: ["diffusion_policy", "pi0"],
+          },
+          {
+            heading: "Temporal Ensembling (ACT) & Async Inpainting (RTC)",
+            formula: "a_t = Σ w_i · â_{t|t−i} / Σ w_i,   w_i = exp(−m · i)",
+            body: "ACT blends overlapping predicted action chunks with exponential decay to smooth trajectories, while Real-Time Chunking (RTC) freezes actions guaranteed to execute during inference latency and inpaints the rest asynchronously—removing chunk-boundary jerks with zero retraining.",
+            paperIds: ["act", "openvla_oft", "rtc"],
+          },
+        ],
+      },
+      {
+        id: "seqvla",
+        label: "In SeqVLA",
+        items: [
+          {
+            heading: "25-Dim Embodied Fusion → Continuous Motor Readout",
+            formula: "[12 visual + 2 target_xy + 1 conf + 5 lang + 5 arm_state] → 24 → 16 → (ΔX, ΔY, ΔZ, Grip)",
+            body: "Every step re-renders the 3D scene and feeds live proprioception [x, y, z, gripper, contact] through two ReLU policy layers with live causal knockout gates—letting you inspect every additive wᵢ·xᵢ term behind a motor move.",
+          },
+        ],
       },
     ],
     bridgePresetId: "target_switch",
     bridgeCta: "Watch prompt swap change the motor trajectory",
   },
   {
-    id: "robotics",
+    id: "solving",
     index: "03",
-    navTitle: "VLAs in Real Robotics",
+    navTitle: "How VLAs Solve Robotics",
     readTime: "4 min",
-    headline: "How billion-parameter models control real hardware at 50–200 Hz",
-    lead: "Large VLMs think at 2–10 Hz, while real arms and humanoids need smooth 50–200 Hz reflexes. Modern robotics bridges this gap with dual-system architectures and cross-robot datasets.",
+    headline: "How VLMs and VLAs break the five bottlenecks of classical robotics",
+    lead: "For decades, robots only thrived inside caged factories with known CAD meshes. VLAs replace brittle modular pipelines with unified visual-semantic policies that adapt to clutter, deformables, and unseen homes.",
+    points: [
+      {
+        label: "BREAKTHROUGH 1 · SEMANTICS",
+        title: "Open-world reasoning instead of brittle state machines",
+        body: "Pretrained VLMs bring web-scale common sense straight into physical planning. Adding Embodied Chain-of-Thought (ECoT) lets policies reason through subtasks and bounding boxes—lifting OpenVLA generalization +28% with zero extra robot data.",
+        paperIds: ["saycan", "palme", "rt2", "ecot"],
+      },
+      {
+        label: "BREAKTHROUGH 2 · TRANSFER",
+        title: "One foundation policy across 22+ robot bodies",
+        body: "Pooling trajectories across diverse arms (Open X-Embodiment), 564 everyday scenes (DROID), and human + synthetic video pyramids (GR00T N1) breaks the old rule of collecting thousands of demos per single task and robot.",
+        paperIds: ["oxe", "droid", "rdt1b", "groot_n1"],
+      },
+      {
+        label: "BREAKTHROUGH 3 · EXPERIENCE",
+        title: "Self-improvement past the imitation ceiling",
+        body: "Pure behavior cloning plateaus at teleoperator quality and drifts out-of-distribution. RL fine-tuning on real rollouts and human corrections (π*₀.₆ RECAP) more than doubles throughput and halves failure rates on hard tasks.",
+        paperIds: ["pi05", "pi06"],
+      },
+    ],
+    deepDiveTitle: "Evolution from SayCan to π*₀.₆ & real tasks unlocked today",
+    deepDiveTabs: [
+      {
+        id: "timeline",
+        label: "2022 → 2026 Arc",
+        items: [
+          {
+            heading: "Stage 1 · Language + Affordance Scoring (2022–2023)",
+            body: "SayCan paired an LLM planner with learned feasibility value functions; PaLM-E injected continuous camera and state tokens directly into a large LLM—proving language models could orchestrate multi-step physical plans.",
+            paperIds: ["saycan", "palme"],
+          },
+          {
+            heading: "Stage 2 · Unified End-to-End VLAs (2023–2024)",
+            body: "RT-2, Octo, OpenVLA, RDT-1B, and π₀ collapsed perception, grounding, and low-level motor prediction into a single neural architecture—eliminating manual 6D pose estimators and CAD-dependent motion planners.",
+            paperIds: ["rt2", "openvla", "rdt1b", "pi0"],
+          },
+          {
+            heading: "Stage 3 · Reasoning & Self-Improving VLAs (2024–2026)",
+            body: "ECoT added grounded visual chain-of-thought; π₀.₅ generalized to completely unseen real homes via heterogeneous co-training; π*₀.₆ (RECAP) closed the loop with advantage-conditioned RL from real-world deployment experience.",
+            paperIds: ["ecot", "pi05", "pi06"],
+          },
+        ],
+      },
+      {
+        id: "tasks",
+        label: "Tasks Unlocked",
+        items: [
+          {
+            heading: "Deformable Objects Without CAD Models",
+            body: "Folding arbitrary crumpled laundry (π₀, π*₀.₆), packing flexible grocery items (Figure Helix), and bimanual cable/box assembly (ACT, RDT-1B) were historically near-impossible for rigid pose-estimation pipelines because cloth has infinite degrees of freedom.",
+            paperIds: ["pi0", "pi06", "helix", "act"],
+          },
+          {
+            heading: "Long-Horizon Unseen Environments",
+            body: "Cleaning kitchens and bedrooms in homes never seen during training (π₀.₅) and operating commercial espresso machines (π*₀.₆) combine semantic subtask planning with reactive 50 Hz closed-loop recovery when objects slip.",
+            paperIds: ["pi05", "pi06", "gemini_robotics"],
+          },
+        ],
+      },
+    ],
+    bridgePresetId: "closed_loop",
+    bridgeCta: "Watch closed-loop recovery vs. open-loop fragility",
+  },
+  {
+    id: "robotics",
+    index: "04",
+    navTitle: "Deployment & Limits",
+    readTime: "4 min",
+    headline: "How billion-parameter VLAs run on real hardware at 50–200 Hz",
+    lead: "Large VLMs think at 2–10 Hz, while real arms and humanoids need smooth 50–200 Hz reflexes. Production robots bridge this gap with dual-system architectures—and still face four hard physical limits.",
     points: [
       {
         label: "ARCHITECTURE · FAST & SLOW",
         title: "System 2 reasons slowly; System 1 moves fast",
-        body: "A pretrained VLM (System 2, 2–10 Hz) interprets scenes and plans subtasks, sending latent intent down to a compact motor policy (System 1, 50–200 Hz) that runs continuous hand-eye coordination.",
+        body: "A pretrained VLM (System 2, 2–10 Hz) interprets scenes and plans subtasks, sending latent intent down to a compact motor expert (System 1, 50–200 Hz) for smooth continuous hand-eye control.",
         paperIds: ["groot_n1", "helix", "gemini_robotics"],
       },
       {
-        label: "DATA · CROSS-EMBODIMENT",
-        title: "Robots learn from other robots—and the web",
-        body: "Pooling 1M+ trajectories across 22 robot bodies (Open X-Embodiment) and 564 real homes/offices (DROID), plus web VQA and synthetic data (π₀.₅, GR00T N1), unlocks zero-shot transfer to new scenes.",
-        paperIds: ["oxe", "droid", "pi05", "groot_n1"],
+        label: "EFFICIENCY · EDGE COMPUTE",
+        title: "From 55B cloud clusters to 450M local GPUs",
+        body: "Layer skipping, visual token pruning, parallel decoding (OpenVLA-OFT 26× throughput), and compact 450M architectures (SmolVLA) now bring generalist VLAs onto affordable onboard and desktop GPUs.",
+        paperIds: ["smolvla", "openvla_oft", "rtc"],
       },
       {
-        label: "REALITY · EDGE & LIMITS",
-        title: "Compact models, latency, and physical failure modes",
-        body: "Small VLAs like SmolVLA (450M) now run on single consumer GPUs. Yet open challenges remain: occlusion, lighting shifts, contact-rich slip without tactile skin, and hard safety bounds.",
-        paperIds: ["smolvla", "rtc"],
+        label: "LIMITS · OPEN CHALLENGES",
+        title: "Tactile blindness, long memory & hard safety",
+        body: "Vision-only VLAs still struggle with blind slip or tight insertion without force/tactile sensing, forget hidden states over 10-minute tasks, and rely on deterministic safety envelopes around neural outputs.",
+        paperIds: ["groot_n1", "gemini_robotics"],
       },
     ],
-    deepDiveTitle: "Compare 8 landmark VLA systems (verified specs)",
-    deepDiveItems: [
+    deepDiveTitle: "9-model verified spec table, latency math & unsolved limits",
+    deepDiveTabs: [
       {
-        heading: "How the field evolved (2023 → 2026)",
-        body: "In three years, VLAs shifted from 55B closed 1–3 Hz tokenizers (RT-2) to compact dual-system and flow-matching architectures (π₀, GR00T N1, Helix, SmolVLA) running smoothly at 50–200 Hz—many with open weights.",
-        paperIds: ["rt2", "openvla", "pi0", "groot_n1", "smolvla"],
+        id: "models",
+        label: "9-Model Spec Table",
+        showModelTable: true,
+        items: [
+          {
+            heading: "Verified Landscape (2023 → 2026)",
+            body: "Click any model name below to inspect its primary paper. Notice the decisive shift from slow 55B discrete tokenizers (RT-2) toward compact flow-matching and dual-system stacks running at 50–200 Hz.",
+          },
+        ],
+      },
+      {
+        id: "latency",
+        label: "Latency Budget",
+        items: [
+          {
+            heading: "Why 6 Hz Causes Physical Overshoot",
+            formula: "Blind travel = v_arm · Δt_infer   →   0.6 m/s × 160 ms = 9.6 cm overshoot",
+            body: "If a 7B VLM takes 160 ms per forward pass, a fast arm travels nearly 10 cm before the next correction arrives. Action chunking (16–50 steps) plus asynchronous Real-Time Chunking (RTC) hides inference latency behind smooth, continuous trajectories.",
+            paperIds: ["openvla", "openvla_oft", "rtc"],
+          },
+          {
+            heading: "Onboard vs. Cloud-Edge Split",
+            body: "Figure Helix runs both S2 (7B @ 7–9 Hz) and S1 (80M @ 200 Hz) onboard embedded GPUs, whereas Gemini Robotics hosts heavy 3D Embodied Reasoning in the cloud while running a 50 Hz local action decoder directly on the robot.",
+            paperIds: ["helix", "gemini_robotics", "smolvla"],
+          },
+        ],
+      },
+      {
+        id: "limits",
+        label: "4 Unsolved Limits",
+        items: [
+          {
+            heading: "1. Tactile & Force Blindness",
+            body: "RGB cameras cannot feel micro-slip, fragile grasp force, or tight peg-in-hole friction once fingers occlude the contact zone. Integrating tactile skin and force-torque tokens is an active frontier.",
+          },
+          {
+            heading: "2. Visual Shift & Camera Calibration",
+            body: "Harsh glare, reflective metal, cluttered backgrounds, or a bumped wrist camera mount can still pull cross-attention onto distractors.",
+          },
+          {
+            heading: "3. Multi-Minute Episodic Memory",
+            body: "Most VLAs condition only on the last 1–4 frames. Knowing whether an oven is preheating or what is inside a closed drawer requires structured working memory or hierarchical subtask state.",
+          },
+          {
+            heading: "4. Formal Safety & Verification",
+            body: "End-to-end neural policies remain probabilistic. Real deployments always wrap VLAs inside deterministic joint-torque limits, collision envelopes, and safe-hold fallback states.",
+          },
+        ],
       },
     ],
-    bridgePresetId: "closed_loop",
-    bridgeCta: "Step through closed-loop control & Wrist POV",
+    bridgePresetId: "ablation",
+    bridgeCta: "Test a real failure mode: knock out a lift neuron live",
   },
   {
     id: "lab",
-    index: "04",
+    index: "05",
     navTitle: "Guided Lab Experiments",
     readTime: "Hands-on",
     headline: "Test every concept live inside the SeqVLA microscope",
     lead: "Pick any guided experiment below to open the Live 3D Lab pre-configured with a real PyTorch forward pass, spatial attention overlay, or causal neuron knockout.",
     points: [],
     deepDiveTitle: "Honest scope note: SeqVLA vs. billion-parameter production VLAs",
-    deepDiveItems: [
+    deepDiveTabs: [
       {
-        heading: "A transparent glass-box miniature",
-        body: "Production VLAs (OpenVLA 7B, π₀ 3.3B, GR00T N1 2.2B) have billions of opaque weights. SeqVLA uses the same structural stages—visual patches, multi-head vision-language cross-attention, proprioception fusion, policy layers, and closed-loop motor heads—compressed to 40 policy neurons so you can inspect every single wᵢ·xᵢ term and knock out units causally.",
+        id: "scope",
+        label: "Model Scope",
+        items: [
+          {
+            heading: "A Transparent Glass-Box Miniature",
+            body: "Production VLAs (OpenVLA 7B, π₀ 3.3B, GR00T N1 2.2B) have billions of opaque weights. SeqVLA mirrors the same structural stages—visual patches, multi-head vision-language cross-attention, proprioception fusion, policy layers, and closed-loop motor heads—compressed to 40 policy neurons so you can inspect every exact wᵢ·xᵢ term and ablate individual units causally.",
+          },
+        ],
       },
     ],
     bridgePresetId: "ablation",

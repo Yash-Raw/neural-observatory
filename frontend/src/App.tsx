@@ -18,6 +18,11 @@ import SequenceWorkbench from "./components/SequenceWorkbench";
 import DetailDrawer from "./components/DetailDrawer";
 import LearnStudio from "./components/LearnStudio";
 import type { ChapterId, LabPreset, SceneKey } from "./data/curriculum";
+import {
+  inspectNeuronInBrowser,
+  loadSeqVlaBundle,
+  runEpisodeInBrowser,
+} from "./engine/seqVlaBrowser";
 import type {
   AttentionSource,
   DetailTab,
@@ -134,25 +139,42 @@ export default function App() {
       hasBootedLabRef.current = true;
       setBusy(true);
       setError("");
+      const cleanPrompt = nextPrompt.trim() || "wait";
+      const serializedObjs = nextObjects.map((o) => ({
+        id: o.id,
+        color: o.color,
+        shape: o.shape,
+        x: o.x,
+        y: o.y,
+        scale: o.scale,
+      }));
+
       try {
-        const res = await fetch("/api/episode", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            prompt: nextPrompt.trim() || "wait",
-            objects: nextObjects.map((o) => ({
-              id: o.id,
-              color: o.color,
-              shape: o.shape,
-              x: o.x,
-              y: o.y,
-              scale: o.scale,
-            })),
-            interventions: nextInterventions,
-          }),
-        });
-        if (!res.ok) throw new Error(`API returned ${res.status}`);
-        const data = (await res.json()) as EpisodeResponse;
+        let data: EpisodeResponse | null = null;
+        if (import.meta.env.DEV) {
+          try {
+            const res = await fetch("/api/episode", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                prompt: cleanPrompt,
+                objects: serializedObjs,
+                interventions: nextInterventions,
+              }),
+            });
+            if (res.ok) {
+              data = (await res.json()) as EpisodeResponse;
+            }
+          } catch {
+            // Local FastAPI unavailable; fall through to in-browser SeqVLA engine
+          }
+        }
+
+        if (!data) {
+          const bundle = await loadSeqVlaBundle();
+          data = runEpisodeInBrowser(bundle, cleanPrompt, serializedObjs, nextInterventions);
+        }
+
         if (reqId !== episodeReqRef.current) return;
         setEpisode(data);
         setStepIndex(0);
@@ -196,10 +218,24 @@ export default function App() {
   }, [viewMode, playing, episode, stepIndex, speedMs]);
 
   const fetchNeuronDetail = useCallback(
-    async (episodeId: number, stepIdx: number, layer: NeuronLayer, index: number) => {
+    async (
+      episodeId: number,
+      device: string,
+      stepIdx: number,
+      layer: NeuronLayer,
+      index: number
+    ) => {
       const reqId = ++neuronReqRef.current;
       setNeuronLoading(true);
       try {
+        if (device === "browser-ts") {
+          const bundle = await loadSeqVlaBundle();
+          const detail = inspectNeuronInBrowser(bundle, episodeId, stepIdx, layer, index);
+          if (detail && reqId === neuronReqRef.current) {
+            setNeuronDetail(detail);
+          }
+          return;
+        }
         const res = await fetch(`/api/episode/${episodeId}/step/${stepIdx}/neuron/${layer}/${index}`);
         if (res.ok && reqId === neuronReqRef.current) {
           setNeuronDetail((await res.json()) as NeuronDetail);
@@ -213,9 +249,24 @@ export default function App() {
 
   useEffect(() => {
     if (viewMode === "lab" && drawerOpen && drawerTab === "neuron" && episode) {
-      void fetchNeuronDetail(episode.episode_id, stepIndex, selectedNeuron.layer, selectedNeuron.index);
+      void fetchNeuronDetail(
+        episode.episode_id,
+        episode.device,
+        stepIndex,
+        selectedNeuron.layer,
+        selectedNeuron.index
+      );
     }
-  }, [viewMode, drawerOpen, drawerTab, episode?.episode_id, stepIndex, selectedNeuron, fetchNeuronDetail]);
+  }, [
+    viewMode,
+    drawerOpen,
+    drawerTab,
+    episode?.episode_id,
+    episode?.device,
+    stepIndex,
+    selectedNeuron,
+    fetchNeuronDetail,
+  ]);
 
   const currentStep = episode?.steps[stepIndex] ?? null;
 

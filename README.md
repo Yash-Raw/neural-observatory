@@ -40,12 +40,22 @@ npm run dev
 ```
 Open http://127.0.0.1:5173.
 
+### Option B: Static GitHub Pages Deploy (Zero Backend Required)
+`SeqVLA` (5,797 parameters, exported to `frontend/public/seqvla_bundle.json`) also runs 1:1 directly in the browser via `frontend/src/engine/seqVlaBrowser.ts`.
+- Pushing to `main` triggers `.github/workflows/deploy.yml` to build `frontend/dist` and publish to GitHub Pages (`https://yash-raw.github.io/neural-observatory/`).
+- In GitHub repo **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
+- If you re-train weights (`python -m app.train`), refresh the browser bundle with:
+```bash
+cd backend && python -m app.export_web
+```
+
 ## What You Can Learn & Test
 - **Interactive VLM & VLA Field Guide (`Field Guide` tab)**:
-  - **01 · How VLMs See & Read**: Visual patching, contrastive alignment (`CLIP`, `SigLIP`), and interactive Prefix-MLP (`LLaVA`, `PaliGemma`) vs. Cross-Attention (`Flamingo`, `BLIP-2`, `SeqVLA`) blueprint.
-  - **02 · From VLM to VLA**: Embodied proprioception and interactive comparison of Discrete Action Tokens (`RT-2`, `OpenVLA`, `FAST`), Continuous Flow-Matching Experts (`Diffusion Policy`, `π₀`), and Action Chunking + Real-Time Inpainting (`ACT`, `OpenVLA-OFT`, `RTC`).
-  - **03 · VLAs in Real Robotics**: Dual-System Fast & Slow control loops (`GR00T N1`, `Figure Helix`, `Gemini Robotics`, `SmolVLA`), cross-embodiment datasets (`Open X-Embodiment`, `DROID`), and expandable verified 8-model comparison table.
-  - **04 · Guided Lab Experiments & 05 · Papers Reading Room**: 1-click bridges into the Live 3D Lab + 26 verified primary paper citations with clickable arXiv links (full written synthesis in `docs/vlm-vla-research.md`).
+  - **01 · How VLMs See & Read**: Visual patching, contrastive alignment (`CLIP`, `SigLIP`), interactive Prefix-MLP vs. Cross-Attention blueprint, and tabbed deep dive (InfoNCE vs. SigLIP loss math, SigLIP+DINOv2 geometry).
+  - **02 · From VLM to VLA**: Embodied proprioception, interactive comparison of Discrete Tokens (`RT-2`, `OpenVLA`, `FAST`), Flow Matching (`Diffusion Policy`, `π₀`), and Action Chunking + RTC (`ACT`, `OpenVLA-OFT`, `RTC`), plus tabbed math & multimodal deep dive.
+  - **03 · How VLAs Solve Robotics**: Interactive **Classical Stack vs. VLA Paradigm** explorer across 5 historical bottlenecks (brittle perception–pose–planning cascades, data scarcity, open-world planning, deformable/contact dexterity, and the imitation ceiling via `ECoT`, `π₀.₅`, and `π*₀.₆` RECAP RL).
+  - **04 · Deployment & Limits**: Dual-System Fast & Slow control loops (`GR00T N1`, `Figure Helix`, `Gemini Robotics`, `SmolVLA`), verified 9-model spec table, latency overshoot math, and 4 honest unsolved limits.
+  - **05 · Guided Lab Experiments & 06 · Papers Reading Room**: 1-click bridges into the Live 3D Lab + 31 verified primary paper citations with clickable arXiv links (full written synthesis in `docs/vlm-vla-research.md`).
 - **Closed-Loop Sequential Procedure (`POST /api/episode` · `Live Lab` tab)**: Every single timestep (`NAVIGATE → DESCEND → GRASP → LIFT → DONE`, plus `PUSH_SLIDE` and `HOLD`) runs a real PyTorch forward pass on the updated camera frame, natural-language instruction, and robot arm proprioception (`arm_x, arm_y, arm_z, gripper, contact`) to emit continuous motor commands `(ΔX, ΔY, ΔZ, Gripper)` and phase decisions.
 - **01 · 3D Physical Workspace & Perception (`Three.js` / `React Three Fiber` / `Drei`)**:
   - Articulated 3D robotic arm driven by real-time 3D inverse kinematics over a studio desk with ceramic cup, block, and lathe-turned bowl, casting physical directional shadows.
