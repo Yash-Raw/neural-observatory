@@ -54,7 +54,7 @@ jobs:
         working-directory: backend
         env:
           OBS_DEVICE: cpu
-        run: pytest tests -v
+        run: python -m pytest tests -v
 
       - name: Typecheck frontend
         working-directory: frontend
