@@ -1,6 +1,7 @@
-import type { AttentionSource, NeuronLayer } from "../types";
+import type { AttentionSource, NeuronLayer, PerturbationSpec } from "../types";
 
 export type PaperCategory = "vlm" | "control" | "vla" | "reasoning" | "data";
+export type PaperVenue = "Peer-Reviewed" | "arXiv Preprint" | "Tech Blog";
 
 export type PaperRef = {
   id: string;
@@ -8,6 +9,7 @@ export type PaperRef = {
   title: string;
   authors: string;
   year: number;
+  venue: PaperVenue;
   arxivId?: string;
   url: string;
   category: PaperCategory;
@@ -26,6 +28,8 @@ export type LabPreset = {
   prompt: string;
   attentionSource?: AttentionSource;
   interventions?: Record<string, number>;
+  perturbations?: PerturbationSpec[];
+  openLoopFrozenVision?: boolean;
   inspectNeuron?: { layer: NeuronLayer; index: number };
   watchFor: string;
   conceptSummary: string;
@@ -84,6 +88,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
     authors: "Dosovitskiy, Beyer, Kolesnikov et al.",
     year: 2020,
+    venue: "Peer-Reviewed",
     arxivId: "2010.11929",
     url: "https://arxiv.org/abs/2010.11929",
     category: "vlm",
@@ -95,6 +100,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Learning Transferable Visual Models From Natural Language Supervision",
     authors: "Radford, Kim, Hallacy et al. (OpenAI)",
     year: 2021,
+    venue: "Peer-Reviewed",
     arxivId: "2103.00020",
     url: "https://arxiv.org/abs/2103.00020",
     category: "vlm",
@@ -106,6 +112,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Do As I Can, Not As I Say: Grounding Language in Robotic Affordances (SayCan)",
     authors: "Ahn, Brohan, Brown et al. (Google)",
     year: 2022,
+    venue: "Peer-Reviewed",
     arxivId: "2204.01691",
     url: "https://arxiv.org/abs/2204.01691",
     category: "reasoning",
@@ -117,6 +124,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Flamingo: a Visual Language Model for Few-Shot Learning",
     authors: "Alayrac, Donahue, Luc et al. (DeepMind)",
     year: 2022,
+    venue: "Peer-Reviewed",
     arxivId: "2204.14198",
     url: "https://arxiv.org/abs/2204.14198",
     category: "vlm",
@@ -128,6 +136,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "RT-1: Robotics Transformer for Real-World Control at Scale",
     authors: "Brohan, Brown, Carbajal et al. (Google)",
     year: 2022,
+    venue: "Peer-Reviewed",
     arxivId: "2212.06817",
     url: "https://arxiv.org/abs/2212.06817",
     category: "control",
@@ -136,9 +145,10 @@ export const PAPERS: Record<string, PaperRef> = {
   blip2: {
     id: "blip2",
     citeLabel: "Li '23",
-    title: "BLIP-2: Bootstrapping Language-Image Pre-training with Frozen Image Encoders and LLMs",
+    title: "BLIP-2: Bootstrapping Language-Image Pre-training with Frozen Image Encoders and Large Language Models",
     authors: "Li, Li, Savarese, Hoi (Salesforce)",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2301.12597",
     url: "https://arxiv.org/abs/2301.12597",
     category: "vlm",
@@ -150,6 +160,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "PaLM-E: An Embodied Multimodal Language Model",
     authors: "Driess, Xia, Sajjadi et al. (Google / TU Berlin)",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2303.03378",
     url: "https://arxiv.org/abs/2303.03378",
     category: "reasoning",
@@ -161,10 +172,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Diffusion Policy: Visuomotor Policy Learning via Action Diffusion",
     authors: "Chi, Xu, Feng et al. (Columbia / MIT / TRI)",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2303.04137",
     url: "https://arxiv.org/abs/2303.04137",
     category: "control",
-    takeaway: "Generates actions via conditional denoising (+46.9% avg. gain), cleanly handling multimodal trajectories.",
+    takeaway: "Generates actions via conditional denoising (+46.9% avg. gain across 15 tasks / 4 benchmarks), cleanly handling multimodal trajectories.",
   },
   siglip: {
     id: "siglip",
@@ -172,6 +184,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Sigmoid Loss for Language Image Pre-Training",
     authors: "Zhai, Mustafa, Kolesnikov, Beyer (Google)",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2303.15343",
     url: "https://arxiv.org/abs/2303.15343",
     category: "vlm",
@@ -183,6 +196,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "DINOv2: Learning Robust Visual Features without Supervision",
     authors: "Oquab, Darcet, Moutakanni et al. (Meta)",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2304.07193",
     url: "https://arxiv.org/abs/2304.07193",
     category: "vlm",
@@ -190,14 +204,27 @@ export const PAPERS: Record<string, PaperRef> = {
   },
   llava: {
     id: "llava",
-    citeLabel: "Liu '23",
+    citeLabel: "Liu '23a",
     title: "Visual Instruction Tuning (LLaVA)",
     authors: "Liu, Li, Wu, Lee",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2304.08485",
     url: "https://arxiv.org/abs/2304.08485",
     category: "vlm",
-    takeaway: "Shows a simple linear/MLP projector plus visual instruction tuning cleanly connects a vision encoder to an LLM.",
+    takeaway: "Shows a single linear projection matrix plus visual instruction tuning cleanly connects a vision encoder to an LLM.",
+  },
+  llava15: {
+    id: "llava15",
+    citeLabel: "Liu '23b",
+    title: "Improved Baselines with Visual Instruction Tuning (LLaVA-1.5)",
+    authors: "Liu, Li, Li, Lee",
+    year: 2023,
+    venue: "Peer-Reviewed",
+    arxivId: "2310.03744",
+    url: "https://arxiv.org/abs/2310.03744",
+    category: "vlm",
+    takeaway: "Upgrades LLaVA's linear connector to a 2-layer GELU MLP projector, establishing the modern prefix-MLP recipe.",
   },
   act: {
     id: "act",
@@ -205,6 +232,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware (ACT / ALOHA)",
     authors: "Zhao, Kumar, Levine, Finn (Stanford)",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2304.13705",
     url: "https://arxiv.org/abs/2304.13705",
     category: "control",
@@ -216,10 +244,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "RT-2: Vision-Language-Action Models Transfer Web Knowledge to Robotic Control",
     authors: "Brohan, Brown, Carbajal et al. (Google DeepMind)",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2307.15818",
     url: "https://arxiv.org/abs/2307.15818",
     category: "vla",
-    takeaway: "Coined 'VLA': expresses 256-bin robot actions as text tokens inside a 55B web-pretrained VLM (1–5 Hz).",
+    takeaway: "Coined 'VLA': expresses 256-bin robot actions as text tokens inside PaLI-X 55B (1–3 Hz) and 5B (5 Hz) VLMs.",
   },
   oxe: {
     id: "oxe",
@@ -227,6 +256,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Open X-Embodiment: Robotic Learning Datasets and RT-X Models",
     authors: "Open X-Embodiment Collaboration (30+ institutions)",
     year: 2023,
+    venue: "Peer-Reviewed",
     arxivId: "2310.08864",
     url: "https://arxiv.org/abs/2310.08864",
     category: "data",
@@ -238,6 +268,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "DROID: A Large-Scale In-The-Wild Robot Manipulation Dataset",
     authors: "Khazatsky, Pertsch, Nair et al.",
     year: 2024,
+    venue: "Peer-Reviewed",
     arxivId: "2403.12945",
     url: "https://arxiv.org/abs/2403.12945",
     category: "data",
@@ -249,6 +280,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Octo: An Open-Source Generalist Robot Policy",
     authors: "Octo Model Team (UC Berkeley / Stanford / CMU)",
     year: 2024,
+    venue: "Peer-Reviewed",
     arxivId: "2405.12213",
     url: "https://arxiv.org/abs/2405.12213",
     category: "vla",
@@ -260,6 +292,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "OpenVLA: An Open-Source Vision-Language-Action Model",
     authors: "Kim, Pertsch, Karamcheti et al. (Stanford / Berkeley)",
     year: 2024,
+    venue: "Peer-Reviewed",
     arxivId: "2406.09246",
     url: "https://arxiv.org/abs/2406.09246",
     category: "vla",
@@ -271,10 +304,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "PaliGemma: A versatile 3B VLM for transfer",
     authors: "Beyer, Steiner, Susano Pinto et al. (Google)",
     year: 2024,
+    venue: "arXiv Preprint",
     arxivId: "2407.07726",
     url: "https://arxiv.org/abs/2407.07726",
     category: "vlm",
-    takeaway: "Compact 3B open VLM (SigLIP-So400m + Gemma-2B) engineered for transfer to localization and robot VLAs.",
+    takeaway: "Compact 3B open VLM (SigLIP-So400m + single linear projection + Gemma-2B) engineered for transfer to localization and robot VLAs.",
   },
   ecot: {
     id: "ecot",
@@ -282,6 +316,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Robotic Control via Embodied Chain-of-Thought Reasoning (ECoT)",
     authors: "Zawalski, Chen, Pertsch et al. (UC Berkeley / Stanford)",
     year: 2024,
+    venue: "Peer-Reviewed",
     arxivId: "2407.08693",
     url: "https://arxiv.org/abs/2407.08693",
     category: "reasoning",
@@ -293,10 +328,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "RDT-1B: a Diffusion Foundation Model for Bimanual Manipulation",
     authors: "Liu, Wu, Li et al. (Tsinghua)",
     year: 2024,
+    venue: "Peer-Reviewed",
     arxivId: "2410.07864",
     url: "https://arxiv.org/abs/2410.07864",
     category: "vla",
-    takeaway: "1.2B Robotics Diffusion Transformer with a unified physical action space tailored for dual-arm bimanual dexterity.",
+    takeaway: "1.2B Robotics Diffusion Transformer (+ frozen SigLIP & T5-XXL encoders) with a unified physical action space for dual-arm dexterity.",
   },
   pi0: {
     id: "pi0",
@@ -304,10 +340,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "π₀: A Vision-Language-Action Flow Model for General Robot Control",
     authors: "Black, Brown, Driess et al. (Physical Intelligence)",
     year: 2024,
+    venue: "Peer-Reviewed",
     arxivId: "2410.24164",
     url: "https://arxiv.org/abs/2410.24164",
     category: "vla",
-    takeaway: "Pairs PaliGemma-3B with a 300M continuous flow-matching Action Expert for 50 Hz dexterous manipulation.",
+    takeaway: "Pairs PaliGemma-3B with a 300M continuous flow-matching Action Expert for 50 Hz dexterous manipulation (open checkpoints via openpi).",
   },
   fast: {
     id: "fast",
@@ -315,17 +352,19 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "FAST: Efficient Action Tokenization for Vision-Language-Action Models",
     authors: "Pertsch, Stachowicz, Ichter et al. (PI / Berkeley / Stanford)",
     year: 2025,
+    venue: "Peer-Reviewed",
     arxivId: "2501.09747",
     url: "https://arxiv.org/abs/2501.09747",
     category: "control",
-    takeaway: "Compresses action chunks with DCT + BPE tokens, matching diffusion dexterity at up to 5× faster training.",
+    takeaway: "Compresses action chunks with DCT + 1,024-token BPE vocabulary, matching diffusion dexterity at up to 5× faster training.",
   },
   siglip2: {
     id: "siglip2",
     citeLabel: "Tschannen '25",
-    title: "SigLIP 2: Multilingual Vision-Language Encoders with Improved Localization and Dense Features",
+    title: "SigLIP 2: Multilingual Vision-Language Encoders with Improved Semantic Understanding, Localization, and Dense Features",
     authors: "Tschannen, Gritsenko, Wang et al. (Google)",
     year: 2025,
+    venue: "arXiv Preprint",
     arxivId: "2502.14786",
     url: "https://arxiv.org/abs/2502.14786",
     category: "vlm",
@@ -337,10 +376,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Fine-Tuning Vision-Language-Action Models: Optimizing Speed and Success (OpenVLA-OFT)",
     authors: "Kim, Finn, Liang (Stanford)",
     year: 2025,
+    venue: "Peer-Reviewed",
     arxivId: "2502.19645",
     url: "https://arxiv.org/abs/2502.19645",
     category: "control",
-    takeaway: "Parallel decoding + chunking + continuous outputs raised OpenVLA LIBERO success 76.5%→97.1% at 26× speed.",
+    takeaway: "Parallel decoding + chunking (K=8 on LIBERO) + continuous L1 outputs raised OpenVLA LIBERO success 76.5%→97.1% at 26× speed.",
   },
   groot_n1: {
     id: "groot_n1",
@@ -348,10 +388,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "GR00T N1: An Open Foundation Model for Generalist Humanoid Robots",
     authors: "Bjorck et al. (NVIDIA)",
     year: 2025,
+    venue: "arXiv Preprint",
     arxivId: "2503.14734",
     url: "https://arxiv.org/abs/2503.14734",
     category: "vla",
-    takeaway: "Dual-system 2.2B humanoid VLA: Eagle-2 VLM (System 2, 10 Hz) + DiT flow-matching action module (System 1).",
+    takeaway: "Dual-system 2.2B humanoid VLA: Eagle-2 VLM (System 2, 1.34B @ 10 Hz) + DiT flow-matching action module (63.9 ms / 16-chunk).",
   },
   gemini_robotics: {
     id: "gemini_robotics",
@@ -359,6 +400,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Gemini Robotics: Bringing AI into the Physical World",
     authors: "Gemini Robotics Team (Google DeepMind)",
     year: 2025,
+    venue: "arXiv Preprint",
     arxivId: "2503.20020",
     url: "https://arxiv.org/abs/2503.20020",
     category: "vla",
@@ -370,10 +412,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "π₀.₅: a Vision-Language-Action Model with Open-World Generalization",
     authors: "Black, Brown et al. (Physical Intelligence)",
     year: 2025,
+    venue: "arXiv Preprint",
     arxivId: "2504.16054",
     url: "https://arxiv.org/abs/2504.16054",
     category: "vla",
-    takeaway: "Co-trains across multi-robot trajectories, web VQA, and subtask prediction to generalize to unseen homes.",
+    takeaway: "Co-trains across multi-robot trajectories, web VQA, and subtask prediction to generalize to unseen homes (open weights in openpi).",
   },
   smolvla: {
     id: "smolvla",
@@ -381,10 +424,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics",
     authors: "Shukor, Aubakirova, Capuano et al. (Hugging Face)",
     year: 2025,
+    venue: "arXiv Preprint",
     arxivId: "2506.01844",
     url: "https://arxiv.org/abs/2506.01844",
     category: "vla",
-    takeaway: "450M compact VLA (frozen 16-layer VLM + 100M flow expert + async inference) trained on community LeRobot data.",
+    takeaway: "450M total compact VLA (~350M frozen 16-layer SmolVLM-2 backbone + ~100M flow expert + async inference) trained on LeRobot data.",
   },
   rtc: {
     id: "rtc",
@@ -392,10 +436,23 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Real-Time Execution of Action Chunking Flow Policies (RTC)",
     authors: "Black, Galliker, Levine (Physical Intelligence / UC Berkeley)",
     year: 2025,
+    venue: "arXiv Preprint",
     arxivId: "2506.07339",
     url: "https://arxiv.org/abs/2506.07339",
     category: "control",
     takeaway: "Inference-time async chunking that freezes imminent steps and inpaints the rest to eliminate latency pauses.",
+  },
+  vla_mech_interp: {
+    id: "vla_mech_interp",
+    citeLabel: "Häon '25",
+    title: "Mechanistic Interpretability for Steering Vision-Language-Action Models",
+    authors: "Häon, Tazi, Bajcsy et al. (UC Berkeley)",
+    year: 2025,
+    venue: "Peer-Reviewed",
+    arxivId: "2509.00328",
+    url: "https://arxiv.org/abs/2509.00328",
+    category: "reasoning",
+    takeaway: "CoRL 2025 study showing how internal VLA activations encode interpretable motor/semantic features that can be causally steered at inference.",
   },
   pi06: {
     id: "pi06",
@@ -403,10 +460,11 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "π*₀.₆: a VLA That Learns From Experience (RECAP)",
     authors: "Physical Intelligence, Amin, Aniceto et al.",
     year: 2025,
+    venue: "arXiv Preprint",
     arxivId: "2511.14759",
     url: "https://arxiv.org/abs/2511.14759",
     category: "reasoning",
-    takeaway: "Advantage-conditioned RL (RECAP) on autonomous rollouts and human corrections—more than doubling throughput and halving failures.",
+    takeaway: "Closed-weight Gemma 3 4B + 860M Flow Expert + ~670M Value Net trained with advantage-conditioned RL (RECAP)—more than doubling throughput and halving failures.",
   },
   helix: {
     id: "helix",
@@ -414,6 +472,7 @@ export const PAPERS: Record<string, PaperRef> = {
     title: "Helix: A Vision-Language-Action Model for Generalist Humanoid Control",
     authors: "Figure AI Engineering Team",
     year: 2025,
+    venue: "Tech Blog",
     url: "https://www.figure.ai/news/helix",
     category: "vla",
     takeaway: "Onboard dual-system humanoid VLA pairing a 7B System 2 VLM (7–9 Hz) with an 80M System 1 policy (200 Hz).",
@@ -451,30 +510,31 @@ export const LAB_PRESETS: Record<string, LabPreset> = {
   },
   closed_loop: {
     id: "closed_loop",
-    title: "Follow a Closed-Loop Grasp Cycle",
-    tag: "PROPRIOCEPTION & PHASES",
+    title: "Closed-Loop Recovery: Live Step-4 Cup Nudge",
+    tag: "PERTURBATION RECOVERY",
     scene: "single_cup",
     prompt: "Pick up the red cup",
     attentionSource: { kind: "combined" },
+    perturbations: [{ step: 4, object_id: "cup-red", x: 0.65, y: 0.52 }],
     watchFor:
-      "Switch Panel 01 to Wrist POV and step through NAVIGATE → DESCEND → GRASP → LIFT. Watch arm_z and contact sensors flip downstream policy neurons.",
+      "At Step 5, the red cup is nudged across the desk (x: 0.34 → 0.65). Watch the Model-Eye 32×32 inset flash PIXELS SHIFTED as SeqVLA aborts DESCEND, re-enters NAVIGATE, and grasps the moved cup—unlike the dashed frozen-vision open-loop ghost.",
     conceptSummary:
-      "Illustrates closed-loop embodied control: every step re-encodes updated vision and arm proprioception before choosing the next delta.",
+      "Demonstrates true closed-loop visuomotor feedback: re-encoding fresh camera frames mid-reach lets the policy recover automatically from external perturbations.",
     paperIds: ["act", "pi0", "rtc"],
   },
   ablation: {
     id: "ablation",
-    title: "Break a Neuron: Causal Failure Mode",
+    title: "Break a Channel: Tactile Blindness Knockout",
     tag: "MECHANISTIC ABLATION",
     scene: "cluttered",
     prompt: "Pick up the red cup",
-    interventions: { "hidden_2:12": 0.0 },
-    inspectNeuron: { layer: "hidden_2", index: 12 },
+    interventions: { "fusion:24": 0.0 },
+    inspectNeuron: { layer: "fusion", index: 24 },
     watchFor:
-      "Neuron H2-13 ('lift upward +ΔZ') is clamped to 0.0. Watch the arm reach and grasp, then compare the trajectory when you click 'Restore natural weights'.",
+      "Channel F-25 ('contact sensor', fusion:24) is clamped to 0.0 via fusion_gate. Watch the arm reach and grasp the red cup, then stall before lifting—compare against the dashed teal natural baseline, or switch failure-mode chips in the strip.",
     conceptSummary:
-      "Proves causal specialization inside a neural policy—and why safety guards matter when a single internal pathway malfunctions.",
-    paperIds: ["openvla", "groot_n1"],
+      "Proves causal necessity inside a closed-loop policy (mirroring real VLA activation steering, Häon et al., CoRL 2025)—and why tactile feedback & safety guards matter.",
+    paperIds: ["vla_mech_interp", "openvla", "groot_n1"],
   },
 };
 
@@ -516,20 +576,29 @@ export const VLA_MODEL_TABLE: VlaModelRow[] = [
   {
     name: "RDT-1B",
     year: "2024",
-    backbone: "SigLIP + T5-XXL (1.2B DiT)",
+    backbone: "1.2B DiT (+ frozen SigLIP & T5-XXL)",
     actionHead: "Bimanual Diffusion Transformer",
     speedOrScale: "Unified physical action space",
     openWeights: "Open",
     paperId: "rdt1b",
   },
   {
-    name: "π₀ / π₀.₅ / π*₀.₆",
+    name: "π₀ / π₀.₅",
     year: "2024–25",
     backbone: "PaliGemma-3B",
-    actionHead: "300M Flow Expert (+ RECAP RL)",
-    speedOrScale: "50 Hz · >2× throughput w/ RL",
+    actionHead: "300M Flow Expert",
+    speedOrScale: "50 Hz · openpi checkpoints",
     openWeights: "Open",
     paperId: "pi0",
+  },
+  {
+    name: "π*₀.₆ (RECAP)",
+    year: "2025",
+    backbone: "Gemma 3 4B + SigLIP",
+    actionHead: "860M Flow Expert + 670M Value Net",
+    speedOrScale: "50 Hz · >2× throughput w/ RL",
+    openWeights: "Closed",
+    paperId: "pi06",
   },
   {
     name: "GR00T N1",
@@ -552,7 +621,7 @@ export const VLA_MODEL_TABLE: VlaModelRow[] = [
   {
     name: "SmolVLA",
     year: "2025",
-    backbone: "Frozen 16-layer VLM (450M)",
+    backbone: "SmolVLM-2 (16L, ~350M · 450M total)",
     actionHead: "100M Flow Expert + Async",
     speedOrScale: "Consumer GPU · LeRobot data",
     openWeights: "Open",
@@ -593,8 +662,8 @@ export const CHAPTERS: ChapterSpec[] = [
       {
         label: "STEP 3 · FUSION",
         title: "A connector bridges vision into the LLM",
-        body: "Either a compact MLP projects image patches straight into the LLM token prefix (LLaVA, PaliGemma), or cross-attention layers let text queries pull only the visual patches they need (Flamingo, BLIP-2).",
-        paperIds: ["llava", "paligemma", "flamingo", "blip2"],
+        body: "Either a linear (LLaVA-1.0, PaliGemma) or 2-layer MLP (LLaVA-1.5) projector maps image patches straight into the LLM token prefix, or cross-attention layers let text queries pull only the visual patches they need (Flamingo, BLIP-2).",
+        paperIds: ["llava", "llava15", "paligemma", "flamingo", "blip2"],
       },
     ],
     deepDiveTitle: "Math, dual vision encoders & SeqVLA tensor shapes",
@@ -638,9 +707,9 @@ export const CHAPTERS: ChapterSpec[] = [
         label: "In SeqVLA",
         items: [
           {
-            heading: "Transparent 8×8 Patch Cross-Attention",
-            formula: "3×32×32 RGB → Conv1 (8×16×16) → Conv2 (16×8×8) = 64 spatial patches",
-            body: "SeqVLA runs two learned attention heads (Q·Kᵀ/√8) querying those 64 patches with your natural-language prompt—and also computes per-word spatial attention maps so you can click 'red' vs 'cup' in the Live Lab.",
+            heading: "Transparent 8×8 Causal Per-Token Cross-Attention",
+            formula: "3×32×32 2D RGB → Conv1 (8×16×16) → Conv2 (16×8×8) = 64 patches → PoE(Q_w·K / √8)",
+            body: "SeqVLA runs two specialized attention heads (Head 1 = Color, Head 2 = Shape) over 64 spatial patches using per-word queries Q_w and combines them via causal Product-of-Experts intersection—so clicking 'red' vs 'cup' or 'block' inspects the actual spatial maps feeding downstream layers.",
           },
         ],
       },
@@ -683,14 +752,14 @@ export const CHAPTERS: ChapterSpec[] = [
         items: [
           {
             heading: "Quantile Binning (OpenVLA) vs. DCT+BPE Compression (FAST)",
-            formula: "bin(a) = clip( ⌊255 · (a − q₀.₀₁) / (q₀.₉₉ − q₀.₀₁)⌋, 0, 255 )",
-            body: "OpenVLA maps the 1st–99th training quantiles into 256 bins (ignoring outlier spikes) and repurposes 256 rare Llama 2 tokens. For 50 Hz trajectories, FAST replaces per-step binning with Discrete Cosine Transform + BPE compression—cutting training time up to 5×.",
+            formula: "bin(a) = clip( ⌊256 · (a − q₀.₀₁) / (q₀.₉₉ − q₀.₀₁)⌋, 0, 255 )",
+            body: "OpenVLA maps the 1st–99th training quantiles into 256 equal-width bins (ignoring outlier spikes) and repurposes 256 rare Llama 2 tokens. For 50 Hz trajectories, FAST replaces per-step binning with Discrete Cosine Transform + 1,024-token BPE compression—cutting training time up to 5×.",
             paperIds: ["openvla", "fast"],
           },
           {
             heading: "Conditional Flow Matching Objective (π₀)",
-            formula: "L_FM = E[ ‖ v_θ(A^τ, τ | o_t, l, q_t) − (A − ε) ‖² ],   A^τ = τ·A + (1−τ)·ε",
-            body: "Instead of discretizing motors, π₀ trains a 300M Action Expert to predict the continuous velocity vector transforming random Gaussian noise ε into a smooth 50-step action chunk A over 10 Euler ODE integration steps.",
+            formula: "L_FM = E[ ‖ v_θ(A^τ, τ | o_t, l, q_t) − (A − ε) ‖² ],  A^τ = τ·A + (1−τ)·ε  (τ: 0→1)",
+            body: "Instead of discretizing motors, π₀ trains a 300M Action Expert to predict the continuous velocity vector transporting Gaussian noise ε into a smooth 50-step action chunk A over 10 Euler steps. (Forward τ: 0→1 shown; arXiv:2410.24164 & openpi use the equivalent opposite sign u = ε − A with shifted Beta(1.5, 1) time sampling.)",
             paperIds: ["pi0"],
           },
         ],
@@ -706,8 +775,8 @@ export const CHAPTERS: ChapterSpec[] = [
           },
           {
             heading: "Temporal Ensembling (ACT) & Async Inpainting (RTC)",
-            formula: "a_t = Σ w_i · â_{t|t−i} / Σ w_i,   w_i = exp(−m · i)",
-            body: "ACT blends overlapping predicted action chunks with exponential decay to smooth trajectories, while Real-Time Chunking (RTC) freezes actions guaranteed to execute during inference latency and inpaints the rest asynchronously—removing chunk-boundary jerks with zero retraining.",
+            formula: "a_t = Σ w_i · â_{t|t−i} / Σ w_i,   w_i = exp(−m · i)  (i = 0 is oldest prediction)",
+            body: "ACT blends overlapping predicted action chunks with exponential weighting (putting highest weight on older, consistent chunks when m > 0), while Real-Time Chunking (RTC) freezes actions guaranteed to execute during inference latency and inpaints the rest asynchronously—removing chunk-boundary jerks with zero retraining.",
             paperIds: ["act", "openvla_oft", "rtc"],
           },
         ],
@@ -719,7 +788,7 @@ export const CHAPTERS: ChapterSpec[] = [
           {
             heading: "25-Dim Embodied Fusion → Continuous Motor Readout",
             formula: "[12 visual + 2 target_xy + 1 conf + 5 lang + 5 arm_state] → 24 → 16 → (ΔX, ΔY, ΔZ, Grip)",
-            body: "Every step re-renders the 3D scene and feeds live proprioception [x, y, z, gripper, contact] through two ReLU policy layers with live causal knockout gates—letting you inspect every additive wᵢ·xᵢ term behind a motor move.",
+            body: "Every step re-renders the 2D 32×32 tabletop input (shown in the Model-Eye inset) and feeds live proprioception [x, y, z, gripper, contact] through two LeakyReLU policy layers with live causal knockout gates—letting you inspect every exact wᵢ·xᵢ term while a separate Three.js 3D Replay renders the arm.",
           },
         ],
       },
@@ -824,11 +893,11 @@ export const CHAPTERS: ChapterSpec[] = [
         paperIds: ["groot_n1", "gemini_robotics"],
       },
     ],
-    deepDiveTitle: "9-model verified spec table, latency math & unsolved limits",
+    deepDiveTitle: "10-model verified spec table, latency math & unsolved limits",
     deepDiveTabs: [
       {
         id: "models",
-        label: "9-Model Spec Table",
+        label: "10-Model Spec Table",
         showModelTable: true,
         items: [
           {
@@ -878,7 +947,7 @@ export const CHAPTERS: ChapterSpec[] = [
       },
     ],
     bridgePresetId: "ablation",
-    bridgeCta: "Test a real failure mode: knock out a lift neuron live",
+    bridgeCta: "Test a real failure mode: knock out the tactile contact channel live",
   },
   {
     id: "lab",
@@ -886,7 +955,7 @@ export const CHAPTERS: ChapterSpec[] = [
     navTitle: "Guided Lab Experiments",
     readTime: "Hands-on",
     headline: "Test every concept live inside the SeqVLA microscope",
-    lead: "Pick any guided experiment below to open the Live 3D Lab pre-configured with a real PyTorch forward pass, spatial attention overlay, or causal neuron knockout.",
+    lead: "Pick any guided experiment below to open the Live Lab pre-configured with real in-browser (or local PyTorch) SeqVLA weights, causal cross-attention, mid-reach perturbation, or causal channel ablation.",
     points: [],
     deepDiveTitle: "Honest scope note: SeqVLA vs. billion-parameter production VLAs",
     deepDiveTabs: [
@@ -896,7 +965,8 @@ export const CHAPTERS: ChapterSpec[] = [
         items: [
           {
             heading: "A Transparent Glass-Box Miniature",
-            body: "Production VLAs (OpenVLA 7B, π₀ 3.3B, GR00T N1 2.2B) have billions of opaque weights. SeqVLA mirrors the same structural stages—visual patches, multi-head vision-language cross-attention, proprioception fusion, policy layers, and closed-loop motor heads—compressed to 40 policy neurons so you can inspect every exact wᵢ·xᵢ term and ablate individual units causally.",
+            body: "Production VLAs (OpenVLA 7B, π₀ 3.3B, GR00T N1 2.2B) have billions of opaque weights. SeqVLA is a 5,797-parameter glass-box miniature mirroring visual patching (2D 32×32 CNN), causal 2-head cross-attention, 5D proprioception fusion, two LeakyReLU policy layers (24→16), and continuous motor heads—letting you inspect every wᵢ·xᵢ term and perform live causal ablation (mirroring real-robot VLA activation steering in Häon et al., CoRL 2025).",
+            paperIds: ["vla_mech_interp"],
           },
         ],
       },

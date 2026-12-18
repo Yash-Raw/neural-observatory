@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -27,6 +28,13 @@ import {
   VlaActionDecoderDiagram,
   VlmBridgeDiagram,
 } from "./ConceptDiagrams";
+import {
+  ActionControlMicroLab,
+  ClosedLoopPerturbLab,
+  LatencyBudgetLab,
+  LiveCrossAttentionLab,
+} from "./InteractiveMicroLabs";
+import { GlossaryTerm } from "./GlossaryTerm";
 
 type Props = {
   activeChapter: ChapterId;
@@ -69,6 +77,8 @@ export default function LearnStudio({
   const [deepDiveTabIdx, setDeepDiveTabIdx] = useState(0);
   const [selectedPaperId, setSelectedPaperId] = useState<string | null>(null);
   const [paperFilter, setPaperFilter] = useState<"all" | PaperCategory>("all");
+  const [exploredChapters, setExploredChapters] = useState<Set<ChapterId>>(() => new Set(["vlm"]));
+  const [interactedLabs, setInteractedLabs] = useState<Set<ChapterId>>(() => new Set());
 
   const chapterSpec = useMemo(
     () => CHAPTERS.find((c) => c.id === activeChapter) ?? null,
@@ -91,36 +101,88 @@ export default function LearnStudio({
       ? chapterSpec.deepDiveTabs[Math.min(deepDiveTabIdx, chapterSpec.deepDiveTabs.length - 1)]
       : null;
 
+  function markInteracted(id: ChapterId) {
+    setInteractedLabs((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }
+
   function handleSwitchChapter(next: ChapterId) {
+    setExploredChapters((prev) => {
+      const updated = new Set(prev);
+      updated.add(activeChapter);
+      updated.add(next);
+      return updated;
+    });
     onSelectChapter(next);
     setDeepDiveOpen(false);
     setDeepDiveTabIdx(0);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  const completedCount = exploredChapters.size;
+  const progressPct = Math.round((completedCount / NAV_ORDER.length) * 100);
+
   return (
     <div className="learn-layout">
-      {/* Left Sticky Field Guide Navigation */}
+      {/* Compact Horizontal Progress Bar for Narrow Viewports */}
+      <div className="mobile-stepper" aria-label="Chapter progress">
+        <div className="mobile-stepper-head">
+          <span className="eyebrow">
+            CHAPTER {NAV_ORDER[navIdx]?.index ?? "01"} OF 06 · {NAV_ORDER[navIdx]?.title.toUpperCase()}
+          </span>
+          <span className="mono mobile-step-count">{completedCount}/6</span>
+        </div>
+        <div className="mobile-stepper-bars">
+          {NAV_ORDER.map((item) => {
+            const isCurr = item.id === activeChapter;
+            const isDone = exploredChapters.has(item.id) && !isCurr;
+            return (
+              <button
+                type="button"
+                key={item.id}
+                className={`mobile-seg ${isCurr ? "active" : isDone ? "done" : ""}`}
+                onClick={() => handleSwitchChapter(item.id)}
+                title={`${item.index} · ${item.title}`}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Left Sticky Field Guide Navigation with Progress Checkmarks */}
       <aside className="learn-rail" aria-label="Curriculum chapters">
         <div className="rail-title-block">
-          <span className="eyebrow">FIELD GUIDE · 18 MIN TOTAL</span>
+          <div className="rail-progress-meta">
+            <span className="eyebrow">THE FIELD GUIDE</span>
+            <span className="mono rail-pct">{completedCount}/6</span>
+          </div>
           <h2>VLM &amp; VLA in Robotics</h2>
+          <div className="rail-progress-track" aria-hidden="true">
+            <i style={{ width: `${progressPct}%` }} />
+          </div>
         </div>
 
         <nav className="chapter-nav">
           {NAV_ORDER.map((item) => {
             const active = item.id === activeChapter;
+            const done = (exploredChapters.has(item.id) && !active) || interactedLabs.has(item.id);
             return (
               <button
                 type="button"
                 key={item.id}
-                className={`chapter-nav-btn ${active ? "active" : ""}`}
+                className={`chapter-nav-btn ${active ? "active" : ""} ${done ? "done" : ""}`}
                 onClick={() => handleSwitchChapter(item.id)}
               >
-                <span className="chap-num">{item.index}</span>
+                <span className={`chap-badge ${active ? "active" : done ? "done" : ""}`}>
+                  {done && !active ? <Check size={11} strokeWidth={2.8} /> : item.index}
+                </span>
                 <span className="chap-copy">
                   <strong>{item.title}</strong>
-                  <small>{item.meta}</small>
+                  <small>{interactedLabs.has(item.id) ? "Explored ✓" : item.meta}</small>
                 </span>
               </button>
             );
@@ -130,7 +192,9 @@ export default function LearnStudio({
         <div className="rail-lab-card">
           <span className="eyebrow">INTERACTIVE MICROSCOPE</span>
           <p>
-            See real PyTorch cross-attention, 3D inverse kinematics, and neuron ablation live.
+            Inspect live PyTorch <GlossaryTerm id="cross_attention">cross-attention</GlossaryTerm>, 3D{" "}
+            <GlossaryTerm id="inverse_kinematics">IK</GlossaryTerm>, and causal{" "}
+            <GlossaryTerm id="ablation">ablation</GlossaryTerm>.
           </p>
           <button type="button" className="rail-lab-btn" onClick={onOpenLab}>
             <FlaskConical size={13} /> Open Live 3D Lab
@@ -146,7 +210,7 @@ export default function LearnStudio({
               <span className="eyebrow">CHAPTER 06 · PRIMARY SOURCES</span>
               <h2>Cited Papers &amp; Reading Room</h2>
               <p className="chapter-lead">
-                Every architectural claim, equation, and benchmark in this guide comes directly from the primary papers below. Click any title to open the paper on arXiv.
+                Every architectural claim, equation, and benchmark in this guide is traced to primary sources below (32 arXiv papers + Figure AI&apos;s Helix technical report), tagged by publication venue. Click any title to open the primary source.
               </p>
             </header>
 
@@ -175,6 +239,9 @@ export default function LearnStudio({
                   <div className="paper-meta-col">
                     <span className="paper-year mono">{p.year}</span>
                     <span className={`paper-cat cat-${p.category}`}>{p.category.toUpperCase()}</span>
+                    <span className={`paper-venue venue-${p.venue.toLowerCase().replace(/[^a-z]+/g, "-")}`}>
+                      {p.venue}
+                    </span>
                   </div>
                   <div className="paper-main-col">
                     <div className="paper-title-line">
@@ -197,25 +264,42 @@ export default function LearnStudio({
           chapterSpec && (
             <section className="chapter-sheet">
               <header className="chapter-head">
-                <span className="eyebrow">
-                  CHAPTER {chapterSpec.index} · {chapterSpec.readTime.toUpperCase()}
-                </span>
+                <div className="chapter-head-meta">
+                  <span className="eyebrow">
+                    CHAPTER {chapterSpec.index} · {chapterSpec.readTime.toUpperCase()}
+                  </span>
+                  {interactedLabs.has(chapterSpec.id) && (
+                    <span className="complete-pill">
+                      <Check size={11} /> SANDBOX EXPLORED
+                    </span>
+                  )}
+                </div>
                 <h2>{chapterSpec.headline}</h2>
-                <p className="chapter-lead">{chapterSpec.lead}</p>
+                <p className="chapter-lead">
+                  {chapterSpec.id === "vla" ? (
+                    <>
+                      A Vision-Language-Action model keeps the VLM&apos;s semantic brain, feeds in the robot&apos;s body
+                      state (<GlossaryTerm id="proprioception">proprioception</GlossaryTerm>), and outputs continuous
+                      arm and gripper motions every tick.
+                    </>
+                  ) : (
+                    chapterSpec.lead
+                  )}
+                </p>
               </header>
 
-              {/* Chapter-specific Interactive Visual Blueprint */}
+              {/* Primary Tactile Micro-Lab (Play First, Read Second) */}
               {chapterSpec.id === "vlm" && (
-                <VlmBridgeDiagram onSelectPaper={setSelectedPaperId} />
+                <LiveCrossAttentionLab onInteract={() => markInteracted("vlm")} />
               )}
               {chapterSpec.id === "vla" && (
-                <VlaActionDecoderDiagram onSelectPaper={setSelectedPaperId} />
+                <ActionControlMicroLab onInteract={() => markInteracted("vla")} />
               )}
               {chapterSpec.id === "solving" && (
-                <RoboticsShiftDiagram onSelectPaper={setSelectedPaperId} />
+                <ClosedLoopPerturbLab onInteract={() => markInteracted("solving")} />
               )}
               {chapterSpec.id === "robotics" && (
-                <DualSystemRoboticsDiagram onSelectPaper={setSelectedPaperId} />
+                <LatencyBudgetLab onInteract={() => markInteracted("robotics")} />
               )}
 
               {/* 3 Calm Scannable Concept Blocks (Chapters 01–04) */}
@@ -246,6 +330,20 @@ export default function LearnStudio({
                     </article>
                   ))}
                 </div>
+              )}
+
+              {/* Architectural Comparison Blueprint (Secondary Reference Visual) */}
+              {chapterSpec.id === "vlm" && (
+                <VlmBridgeDiagram onSelectPaper={setSelectedPaperId} />
+              )}
+              {chapterSpec.id === "vla" && (
+                <VlaActionDecoderDiagram onSelectPaper={setSelectedPaperId} />
+              )}
+              {chapterSpec.id === "solving" && (
+                <RoboticsShiftDiagram onSelectPaper={setSelectedPaperId} />
+              )}
+              {chapterSpec.id === "robotics" && (
+                <DualSystemRoboticsDiagram onSelectPaper={setSelectedPaperId} />
               )}
 
               {/* Chapter 05: 4 Guided Lab Experiments */}
@@ -284,7 +382,10 @@ export default function LearnStudio({
                         <button
                           type="button"
                           className="launch-exp-btn"
-                          onClick={() => onLaunchPreset(exp)}
+                          onClick={() => {
+                            markInteracted("lab");
+                            onLaunchPreset(exp);
+                          }}
                         >
                           <Play size={12} fill="currentColor" /> Launch
                         </button>
@@ -294,7 +395,7 @@ export default function LearnStudio({
                 </div>
               )}
 
-              {/* Progressive Disclosure: Collapsed Tabbed "Go Deeper" Drawer */}
+              {/* Progressive Disclosure: Collapsed Tabbed "Go Deeper" Reference */}
               {activeDeepTab && (
                 <div className="deep-dive-box">
                   <button
@@ -305,7 +406,7 @@ export default function LearnStudio({
                   >
                     <span>
                       <BookOpen size={13} />
-                      <strong>Go Deeper:</strong> {chapterSpec.deepDiveTitle}
+                      <strong>Reference &amp; Math:</strong> {chapterSpec.deepDiveTitle}
                     </span>
                     <span className="deep-dive-meta">
                       {chapterSpec.deepDiveTabs.length > 1 && (
@@ -463,12 +564,12 @@ export default function LearnStudio({
         </footer>
       </main>
 
-      {/* Non-Blocking Citation Peek Card (appears only when user clicks a citation pill) */}
+      {/* Non-Blocking Citation Peek Card */}
       {activePaper && (
         <aside className="cite-peek" aria-label="Paper citation preview">
           <div className="cite-peek-head">
             <span className="eyebrow">
-              CITED PAPER · {activePaper.year}
+              {activePaper.venue.toUpperCase()} · {activePaper.year}
               {activePaper.arxivId ? ` · arXiv:${activePaper.arxivId}` : ""}
             </span>
             <button

@@ -1,25 +1,25 @@
 {
   "fusion": [
-    "red color",
-    "yellow color",
-    "yellow color",
-    "yellow color",
-    "red color",
-    "yellow color",
-    "yellow color",
-    "yellow color",
-    "blue color",
-    "yellow color",
-    "visual blend",
-    "block shape",
+    "yellow (\u2212) / red (+)",
+    "yellow (\u2212) / red (+)",
+    "block (+) / yellow (\u2212)",
+    "red (\u2212) / yellow (+)",
+    "red (+) / yellow (\u2212)",
+    "yellow (\u2212) / red (+)",
+    "bowl (+) / cup (\u2212)",
+    "yellow (\u2212) / block (+)",
+    "\u2212yellow color",
+    "yellow (\u2212) / block (+)",
+    "bowl (+) / block (\u2212)",
+    "bowl (+) / cup (\u2212)",
     "target x",
     "target y",
     "match conf",
-    "lang intent 1",
-    "lang intent 2",
-    "lang intent 3",
-    "lang intent 4",
-    "lang intent 5",
+    "hold intent (\u2212) / push intent (+)",
+    "hold intent (\u2212) / pick intent (+)",
+    "hold intent (+) / push intent (\u2212)",
+    "hold intent (\u2212) / push intent (+)",
+    "hold intent (+) / pick intent (\u2212)",
     "arm x",
     "arm y",
     "arm z (height)",
@@ -27,48 +27,48 @@
     "contact sensor"
   ],
   "hidden_1": [
-    "H1 dormant",
-    "lift upward (+\u0394Z)",
-    "push intent",
-    "H1 dormant",
-    "hold / abort",
-    "pick intent",
-    "lift upward (+\u0394Z)",
-    "push intent",
     "steer right (+\u0394X)",
-    "push intent",
+    "lift upward (+\u0394Z)",
+    "contact / holding",
     "hold / abort",
-    "contact / holding",
-    "grasp trigger",
-    "contact / holding",
-    "H1 dormant",
-    "contact / holding",
     "push intent",
     "travel altitude",
-    "task complete",
-    "push intent",
-    "H1 blend",
     "contact / holding",
+    "push intent",
+    "steer right (+\u0394X)",
     "hold / abort",
-    "contact / holding"
+    "push slide",
+    "hold / abort",
+    "hold / abort",
+    "steer back (\u2212\u0394Y)",
+    "push intent",
+    "contact / holding",
+    "travel altitude",
+    "contact / holding",
+    "travel altitude",
+    "descend (\u2212\u0394Z)",
+    "at grasp height",
+    "hold / abort",
+    "descend (\u2212\u0394Z)",
+    "hold / abort"
   ],
   "hidden_2": [
-    "push intent",
-    "steer left (-\u0394X)",
-    "descend (-\u0394Z)",
-    "task complete",
-    "at grasp height",
-    "hold / abort",
-    "descend (-\u0394Z)",
+    "travel altitude",
+    "steer back (\u2212\u0394Y)",
+    "steer back (\u2212\u0394Y)",
+    "travel altitude",
+    "steer right (+\u0394X)",
     "lift upward (+\u0394Z)",
-    "at grasp height",
-    "hold / abort",
-    "hold / abort",
-    "push intent",
-    "lift upward (+\u0394Z)",
-    "steer front (+\u0394Y)",
+    "travel altitude",
     "contact / holding",
-    "lift upward (+\u0394Z)"
+    "contact / holding",
+    "lift upward (+\u0394Z)",
+    "contact / holding",
+    "lift upward (+\u0394Z)",
+    "contact / holding",
+    "hold / abort",
+    "contact / holding",
+    "contact / holding"
   ],
   "categories": {
     "fusion": [
@@ -82,7 +82,7 @@
       "vision",
       "vision",
       "vision",
-      "other",
+      "vision",
       "vision",
       "vision",
       "vision",
@@ -99,121 +99,519 @@
       "state"
     ],
     "hidden_1": [
-      "other",
+      "nav",
+      "phase",
+      "state",
       "phase",
       "lang",
-      "other",
-      "phase",
-      "lang",
-      "phase",
+      "state",
+      "state",
       "lang",
       "nav",
-      "lang",
       "phase",
-      "state",
       "phase",
-      "state",
-      "other",
-      "state",
+      "phase",
+      "phase",
+      "nav",
       "lang",
       "state",
-      "phase",
-      "lang",
-      "other",
+      "state",
+      "state",
       "state",
       "phase",
-      "state"
+      "state",
+      "phase",
+      "phase",
+      "phase"
     ],
     "hidden_2": [
-      "lang",
+      "state",
       "nav",
-      "phase",
-      "phase",
-      "state",
-      "phase",
-      "phase",
-      "phase",
-      "state",
-      "phase",
-      "phase",
-      "lang",
-      "phase",
       "nav",
       "state",
-      "phase"
+      "nav",
+      "phase",
+      "state",
+      "state",
+      "state",
+      "phase",
+      "state",
+      "phase",
+      "state",
+      "phase",
+      "state",
+      "state"
     ]
   },
   "correlations": {
     "fusion": [
-      0.24,
-      0.639,
-      0.421,
-      0.274,
-      0.639,
-      0.508,
-      0.348,
-      0.204,
-      0.444,
-      0.426,
-      0.14,
-      0.268,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0,
-      1.0
+      -0.719,
+      -0.609,
+      0.648,
+      -0.74,
+      0.741,
+      -0.695,
+      0.764,
+      -0.646,
+      -0.633,
+      -0.641,
+      0.395,
+      0.809,
+      0.985,
+      0.972,
+      0.999,
+      -0.794,
+      -0.812,
+      0.943,
+      -0.967,
+      0.996,
+      null,
+      null,
+      null,
+      null,
+      null
     ],
     "hidden_1": [
-      0.0,
-      0.67,
-      0.721,
-      0.0,
-      0.99,
-      0.504,
-      0.85,
-      0.613,
-      0.495,
-      0.378,
-      0.965,
-      0.922,
-      0.587,
-      0.756,
-      0.0,
-      0.961,
-      0.885,
-      0.639,
-      0.65,
-      0.608,
-      0.14,
-      0.935,
-      0.782,
-      0.643
-    ],
-    "hidden_2": [
-      0.666,
-      0.551,
+      0.381,
+      0.7,
+      0.888,
+      0.999,
       0.488,
       0.716,
-      0.54,
-      0.926,
-      0.419,
-      0.814,
-      0.635,
-      0.826,
-      0.828,
-      0.74,
-      0.852,
-      0.555,
-      0.878,
-      0.774
+      0.769,
+      0.788,
+      0.783,
+      0.952,
+      0.556,
+      0.992,
+      0.998,
+      0.957,
+      0.553,
+      0.87,
+      0.447,
+      0.773,
+      0.76,
+      0.415,
+      0.381,
+      0.959,
+      0.366,
+      0.947
+    ],
+    "hidden_2": [
+      0.647,
+      0.566,
+      0.509,
+      0.776,
+      0.577,
+      0.611,
+      0.441,
+      0.73,
+      0.661,
+      0.577,
+      0.872,
+      0.609,
+      0.866,
+      0.847,
+      0.693,
+      0.628
+    ]
+  },
+  "causal_effects": {
+    "fusion": [
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.007,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.002,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.022,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.002,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.0,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "HELD",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "HELD"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.001,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.006,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "HELD",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.571,
+        "push_outcome": "PUSHED"
+      }
+    ],
+    "hidden_1": [
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "WRONG_TARGET"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.0,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.014,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.007,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.002,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.001,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "HELD",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "HELD"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.016,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.009,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "HELD"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.002,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.002,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      }
+    ],
+    "hidden_2": [
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "HELD",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.01,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "HELD",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "HELD"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.141,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.003,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "INCOMPLETE"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": -0.002,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "INCOMPLETE",
+        "pick_grasped": null,
+        "delta_lift": -0.573,
+        "push_outcome": "PUSHED"
+      },
+      {
+        "pick_outcome": "PICKED",
+        "pick_grasped": "cup-red",
+        "delta_lift": 0.056,
+        "push_outcome": "PUSHED"
+      }
     ]
   }
 }

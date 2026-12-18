@@ -1,5 +1,7 @@
 import type {
+  CausalEffect,
   EdgeLink,
+  EpisodeOutcome,
   EpisodeResponse,
   EpisodeStep,
   NeuronContribution,
@@ -7,6 +9,7 @@ import type {
   NeuronLayer,
   ObjectColor,
   ObjectShape,
+  PerturbationSpec,
   PhaseName,
   SceneObject,
   TokenInfo,
@@ -16,6 +19,8 @@ const IMAGE_SIZE = 32;
 const GRID_SIZE = 8;
 const MAX_TOKENS = 8;
 const NUM_HEADS = 2;
+const LEAKY_SLOPE = 0.01;
+const POE_TEMP = 2.0;
 
 const ACTION_NAMES: ("PICK" | "PUSH" | "HOLD")[] = ["PICK", "PUSH", "HOLD"];
 const PHASE_NAMES: PhaseName[] = [
@@ -33,6 +38,9 @@ const MOTOR_NAMES = [
   "ΔZ (Down/Up)",
   "Gripper Width",
 ];
+const COLOR_SET = new Set(["red", "blue", "green", "yellow"]);
+const SHAPE_SET = new Set(["cup", "block", "bowl"]);
+const GATED_LAYERS = new Set<NeuronLayer>(["fusion", "hidden_1", "hidden_2"]);
 const DEFAULT_ARM_STATE = [0.5, 0.84, 0.78, 0.9, 0.0];
 
 const GRIPPER_BY_SHAPE: Record<ObjectShape, number> = {
@@ -182,9 +190,14 @@ type BundleLabels = {
     hidden_2: string[];
   };
   correlations?: {
-    fusion: number[];
-    hidden_1: number[];
-    hidden_2: number[];
+    fusion: (number | null)[];
+    hidden_1: (number | null)[];
+    hidden_2: (number | null)[];
+  };
+  causal_effects?: {
+    fusion: (CausalEffect | null)[];
+    hidden_1: (CausalEffect | null)[];
+    hidden_2: (CausalEffect | null)[];
   };
 };
 
@@ -195,11 +208,33 @@ export type SeqVlaBundle = {
   labels: BundleLabels;
 };
 
-type StepCache = Record<string, number[]>;
+type StepCache = {
+  fusion_raw: number[];
+  hidden_1: number[];
+  hidden_2: number[];
+  phase_head: number[];
+  motor_head: number[];
+  action_head: number[];
+  tok_lang_contrib: number[][];
+  tok_words: string[];
+};
 
 type CachedEpisode = {
   stepCaches: StepCache[];
   interventions: Record<string, number>;
+};
+
+type FrozenVisionCache = {
+  attendedVisual: number[];
+  attendedX: number;
+  attendedY: number;
+  matchConf: number;
+};
+
+export type EpisodeRunOptions = {
+  startArm?: number[];
+  perturbations?: PerturbationSpec[];
+  openLoopFrozenVision?: boolean;
 };
 
 const EPISODE_CACHE = new Map<number, CachedEpisode>();
@@ -210,9 +245,14 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
+function nz(v: number): number {
+  return Math.abs(v) < 5e-4 ? 0.0 : v;
+}
+
 function roundTo(v: number, decimals: number): number {
   const f = 10 ** decimals;
-  return Math.round(v * f) / f;
+  const r = Math.round(v * f) / f;
+  return Object.is(r, -0) ? 0 : r;
 }
 
 function sigmoid(x: number): number {
@@ -227,6 +267,10 @@ function sigmoid(x: number): number {
 function softplus(x: number): number {
   if (x > 20) return x;
   return Math.log1p(Math.exp(x));
+}
+
+function leakyRelu(x: number): number {
+  return x >= 0 ? x : LEAKY_SLOPE * x;
 }
 
 function softmax(arr: number[]): number[] {
@@ -273,8 +317,8 @@ function linear(x: number[], weight: number[][], bias: number[]): number[] {
 }
 
 function conv2d(
-  input: number[][][], // [C_in][H][W]
-  weight: number[][][][], // [C_out][C_in][K][K]
+  input: number[][][],
+  weight: number[][][][],
   bias: number[],
   padding: number
 ): number[][][] {
@@ -356,13 +400,47 @@ function applyInterventions(
   let out: number[] | null = null;
   for (const [key, val] of Object.entries(interventions)) {
     if (!key.startsWith(prefix)) continue;
-    const idx = Number(key.slice(prefix.length));
-    if (Number.isInteger(idx) && idx >= 0 && idx < vec.length) {
+    const rawIdx = key.slice(prefix.length);
+    if (!/^[0-9]+$/.test(rawIdx)) continue;
+    const idx = Number(rawIdx);
+    const fval = Number(val);
+    if (Number.isInteger(idx) && idx >= 0 && idx < vec.length && Number.isFinite(fval)) {
       if (out === null) out = vec.slice();
-      out[idx] = Number(val);
+      out[idx] = fval;
     }
   }
   return out ?? vec;
+}
+
+function encodeRgbFrameB64(frameChw: number[][][]): string {
+  const bytes = new Uint8Array(IMAGE_SIZE * IMAGE_SIZE * 3);
+  let p = 0;
+  for (let y = 0; y < IMAGE_SIZE; y++) {
+    for (let x = 0; x < IMAGE_SIZE; x++) {
+      bytes[p++] = clamp(Math.round(frameChw[0][y][x] * 255), 0, 255);
+      bytes[p++] = clamp(Math.round(frameChw[1][y][x] * 255), 0, 255);
+      bytes[p++] = clamp(Math.round(frameChw[2][y][x] * 255), 0, 255);
+    }
+  }
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
+}
+
+function maxFrameDelta(curr: number[][][], prev: number[][][] | null): number {
+  if (!prev) return 0.0;
+  let maxD = 0.0;
+  for (let c = 0; c < 3; c++) {
+    for (let y = 0; y < IMAGE_SIZE; y++) {
+      for (let x = 0; x < IMAGE_SIZE; x++) {
+        const d = Math.abs(curr[c][y][x] - prev[c][y][x]);
+        if (d > maxD) maxD = d;
+      }
+    }
+  }
+  return roundTo(maxD, 4);
 }
 
 export function tokenizePrompt(prompt: string): {
@@ -398,13 +476,53 @@ export function tokenizePrompt(prompt: string): {
   return { tokenIds, displayWords, canonicalWords };
 }
 
+function parsePromptIntent(canonicalWords: string[]): {
+  verb: string | null;
+  color: string | null;
+  shape: string | null;
+} {
+  const verb =
+    canonicalWords.find((w) => w === "pick" || w === "push" || w === "hold") ?? null;
+  const color = canonicalWords.find((w) => COLOR_SET.has(w)) ?? null;
+  const shape = canonicalWords.find((w) => SHAPE_SET.has(w)) ?? null;
+  return { verb, color, shape };
+}
+
+function objectMatchesPrompt(
+  obj: SceneObject,
+  targetColor: string | null,
+  targetShape: string | null
+): boolean {
+  if (targetColor !== null && obj.color !== targetColor) return false;
+  if (targetShape !== null && obj.shape !== targetShape) return false;
+  return true;
+}
+
+function targetNounPhrase(displayWords: string[], canonicalWords: string[]): string {
+  const nouns: string[] = [];
+  const len = Math.min(displayWords.length, canonicalWords.length);
+  for (let i = 0; i < len; i++) {
+    const cw = canonicalWords[i];
+    if (cw !== "pick" && cw !== "push" && cw !== "hold") {
+      nouns.push(displayWords[i]);
+    }
+  }
+  if (nouns.length > 0) return nouns.slice(0, 3).join(" ");
+  return displayWords.length > 0 ? displayWords.slice(0, 3).join(" ") : "target";
+}
+
+function gripperStateText(g: number): string {
+  if (g < 0.45) return "jaws closed";
+  if (g > 0.65) return "jaws open";
+  return "jaws partial";
+}
+
 function renderTabletopClean(objects: SceneObject[]): number[][][] {
   const h = IMAGE_SIZE;
   const w = IMAGE_SIZE;
   const { top, bot } = TABLE_STYLE_0;
   const wallCut = 0.14;
 
-  // HWC flat buffer
   const img = new Float32Array(h * w * 3);
   for (let y = 0; y < h; y++) {
     const ny = (y + 0.5) / h;
@@ -561,7 +679,6 @@ function renderTabletopClean(objects: SceneObject[]): number[][][] {
     }
   }
 
-  // Transpose to CHW [3][32][32]
   const chw: number[][][] = [
     Array.from({ length: h }, () => new Array<number>(w)),
     Array.from({ length: h }, () => new Array<number>(w)),
@@ -582,8 +699,10 @@ function forwardStep(
   weights: BundleWeights,
   imageChw: number[][][],
   tokenIds: number[],
+  displayWords: string[],
   armState: number[],
-  interventions: Record<string, number>
+  interventions: Record<string, number>,
+  frozenVision: FrozenVisionCache | null = null
 ) {
   // 1. Vision Encoder -> (8, 16, 16) then (16, 8, 8)
   const v1 = reluMaxPool2x2(
@@ -592,11 +711,11 @@ function forwardStep(
   const v2 = reluMaxPool2x2(
     conv2d(v1, weights["vision_conv2.weight"], weights["vision_conv2.bias"], 2)
   );
-  const vKeys = conv2d(v2, weights["visual_key.weight"], weights["visual_key.bias"], 0); // 16 x 8 x 8
-  const vVals = conv2d(v2, weights["visual_val.weight"], weights["visual_val.bias"], 0); // 12 x 8 x 8
+  const vKeys = conv2d(v2, weights["visual_key.weight"], weights["visual_key.bias"], 0);
+  const vVals = conv2d(v2, weights["visual_val.weight"], weights["visual_val.bias"], 0);
 
   // 2. Language Encoder
-  const emb = tokenIds.map((tid) => weights["lang_embed.weight"][tid]); // T x 16
+  const emb = tokenIds.map((tid) => weights["lang_embed.weight"][tid]);
   const rawScores = emb.map((e, t) =>
     tokenIds[t] === 0
       ? -1e9
@@ -612,70 +731,97 @@ function forwardStep(
     }
   }
 
-  // 3. Multi-head Vision-Language Cross-Attention (2 heads, 8 dims each)
-  const query = linear(
-    langVec,
-    weights["lang_visual_query.weight"],
-    weights["lang_visual_query.bias"]
-  );
-  const scales = weights.attn_scale.map(softplus);
-  const invSqrt8 = 1.0 / Math.sqrt(8.0);
-  const headAttnMaps: number[][][] = [];
-  const headLogitsMax: number[] = [];
-
-  for (let h = 0; h < NUM_HEADS; h++) {
-    const logits64 = new Array<number>(GRID_SIZE * GRID_SIZE);
-    let maxLogit = -Infinity;
-    for (let y = 0; y < GRID_SIZE; y++) {
-      for (let x = 0; x < GRID_SIZE; x++) {
-        let dot = 0;
-        for (let d = 0; d < 8; d++) {
-          const kCh = h * 8 + d;
-          dot += vKeys[kCh][y][x] * query[kCh];
-        }
-        const val = dot * invSqrt8 * scales[h];
-        logits64[y * GRID_SIZE + x] = val;
-        if (val > maxLogit) maxLogit = val;
-      }
-    }
-    headLogitsMax.push(maxLogit);
-    const probs = softmax(logits64);
-    const grid: number[][] = Array.from({ length: GRID_SIZE }, (_, y) =>
-      probs.slice(y * GRID_SIZE, (y + 1) * GRID_SIZE)
-    );
-    headAttnMaps.push(grid);
-  }
-
-  const attnMap: number[][] = Array.from({ length: GRID_SIZE }, (_, y) =>
-    Array.from(
-      { length: GRID_SIZE },
-      (_, x) => 0.5 * (headAttnMaps[0][y][x] + headAttnMaps[1][y][x])
-    )
-  );
-
-  // Per-token spatial cross-attention
-  const avgScale = softplus(0.5 * (weights.attn_scale[0] + weights.attn_scale[1]));
-  const invSqrt16 = 1.0 / Math.sqrt(16.0);
-  const tokenAttnMaps: number[][][] = emb.map((e) => {
-    const tq = linear(e, weights["lang_visual_query.weight"], weights["lang_visual_query.bias"]);
-    const logits64 = new Array<number>(GRID_SIZE * GRID_SIZE);
-    for (let y = 0; y < GRID_SIZE; y++) {
-      for (let x = 0; x < GRID_SIZE; x++) {
-        let dot = 0;
-        for (let d = 0; d < 16; d++) {
-          dot += tq[d] * vKeys[d][y][x];
-        }
-        logits64[y * GRID_SIZE + x] = dot * invSqrt16 * avgScale;
-      }
-    }
-    const probs = softmax(logits64);
-    return Array.from({ length: GRID_SIZE }, (_, y) =>
-      probs.slice(y * GRID_SIZE, (y + 1) * GRID_SIZE)
-    );
+  // Exact per-word additive contribution to pre-tanh lang_policy (T x 5)
+  const lpW = weights["lang_policy_proj.weight"];
+  const tokLangContrib: number[][] = emb.map((e, t) => {
+    const wt = tokWeights[t];
+    return lpW.map((row) => {
+      let dot = 0;
+      for (let d = 0; d < 16; d++) dot += row[d] * e[d];
+      return dot * wt;
+    });
   });
 
+  // 3. Causal Per-Token Multi-Head Cross-Attention (2 heads, 1/sqrt(8) everywhere)
+  const scales = weights.attn_scale.map(softplus);
+  const invSqrt8 = 1.0 / Math.sqrt(8.0);
+  const nCells = GRID_SIZE * GRID_SIZE;
+
+  const tokHeadLogits: number[][][] = new Array(tokenIds.length);
+  const tokHeadAttn: number[][][] = new Array(tokenIds.length);
+  const tokenAttnFlat: number[][] = new Array(tokenIds.length);
+  const tokenAttnMaps: number[][][] = new Array(tokenIds.length);
+
+  for (let t = 0; t < tokenIds.length; t++) {
+    const tq = linear(
+      emb[t],
+      weights["lang_visual_query.weight"],
+      weights["lang_visual_query.bias"]
+    );
+    const hLogits: number[][] = new Array(NUM_HEADS);
+    const hProbs: number[][] = new Array(NUM_HEADS);
+    for (let h = 0; h < NUM_HEADS; h++) {
+      const logits64 = new Array<number>(nCells);
+      for (let y = 0; y < GRID_SIZE; y++) {
+        for (let x = 0; x < GRID_SIZE; x++) {
+          let dot = 0;
+          for (let d = 0; d < 8; d++) {
+            const kCh = h * 8 + d;
+            dot += vKeys[kCh][y][x] * tq[kCh];
+          }
+          logits64[y * GRID_SIZE + x] = dot * invSqrt8 * scales[h];
+        }
+      }
+      hLogits[h] = logits64;
+      hProbs[h] = softmax(logits64);
+    }
+    tokHeadLogits[t] = hLogits;
+    tokHeadAttn[t] = hProbs;
+
+    const mean64 = new Array<number>(nCells);
+    for (let p = 0; p < nCells; p++) {
+      mean64[p] = 0.5 * (hProbs[0][p] + hProbs[1][p]);
+    }
+    tokenAttnFlat[t] = mean64;
+    tokenAttnMaps[t] = Array.from({ length: GRID_SIZE }, (_, y) =>
+      mean64.slice(y * GRID_SIZE, (y + 1) * GRID_SIZE)
+    );
+  }
+
+  // Causal Product-of-Experts per head (head_attn)
+  const headAttnMaps: number[][][] = new Array(NUM_HEADS);
+  for (let h = 0; h < NUM_HEADS; h++) {
+    const logPoe = new Array<number>(nCells).fill(0);
+    for (let t = 0; t < tokenIds.length; t++) {
+      const wt = tokWeights[t];
+      const hp = tokHeadAttn[t][h];
+      for (let p = 0; p < nCells; p++) {
+        logPoe[p] += wt * Math.log(Math.max(1e-7, hp[p]));
+      }
+    }
+    const scaled = logPoe.map((v) => v * POE_TEMP);
+    const probs = softmax(scaled);
+    headAttnMaps[h] = Array.from({ length: GRID_SIZE }, (_, y) =>
+      probs.slice(y * GRID_SIZE, (y + 1) * GRID_SIZE)
+    );
+  }
+
+  // Combined spatial map = PoE intersection of per-token spatial maps
+  const tokLogPoe = new Array<number>(nCells).fill(0);
+  for (let t = 0; t < tokenIds.length; t++) {
+    const wt = tokWeights[t];
+    const tp = tokenAttnFlat[t];
+    for (let p = 0; p < nCells; p++) {
+      tokLogPoe[p] += wt * Math.log(Math.max(1e-7, tp[p]));
+    }
+  }
+  const combProbs = softmax(tokLogPoe.map((v) => v * POE_TEMP));
+  const attnMap: number[][] = Array.from({ length: GRID_SIZE }, (_, y) =>
+    combProbs.slice(y * GRID_SIZE, (y + 1) * GRID_SIZE)
+  );
+
   // Attended visual features (12 dims = 2 heads * 6 channels)
-  const attendedVisual = new Array<number>(12).fill(0);
+  let attendedVisual = new Array<number>(12).fill(0);
   for (let h = 0; h < NUM_HEADS; h++) {
     const hm = headAttnMaps[h];
     for (let c = 0; c < 6; c++) {
@@ -700,7 +846,28 @@ function forwardStep(
       attendedY += attnMap[y][x] * gy[y][x];
     }
   }
-  const matchConf = sigmoid(0.5 * (headLogitsMax[0] + headLogitsMax[1]) * 0.5);
+
+  // Joint cross-head patch evidence drives match_conf
+  let maxJoint = -Infinity;
+  for (let p = 0; p < nCells; p++) {
+    let h0 = 0;
+    let h1 = 0;
+    for (let t = 0; t < tokenIds.length; t++) {
+      const wt = tokWeights[t];
+      h0 += wt * tokHeadLogits[t][0][p];
+      h1 += wt * tokHeadLogits[t][1][p];
+    }
+    const joint = 0.5 * (h0 + h1);
+    if (joint > maxJoint) maxJoint = joint;
+  }
+  let matchConf = sigmoid(maxJoint * 0.5);
+
+  if (frozenVision !== null) {
+    attendedVisual = frozenVision.attendedVisual;
+    attendedX = frozenVision.attendedX;
+    attendedY = frozenVision.attendedY;
+    matchConf = frozenVision.matchConf;
+  }
 
   // 4. Fusion (25 dims)
   const langPolicy = linear(
@@ -719,24 +886,16 @@ function forwardStep(
   ];
   const fusion = applyInterventions(fusionRaw, "fusion", interventions);
 
-  // 5. Policy Layers (25 -> 24 -> 16)
+  // 5. Policy Layers (25 -> 24 -> 16, LeakyReLU 0.01)
   const h1Pre = linear(
     fusion,
     weights["policy_hidden_1.weight"],
     weights["policy_hidden_1.bias"]
   );
-  const h1 = applyInterventions(
-    h1Pre.map((v) => (v > 0 ? v : 0)),
-    "hidden_1",
-    interventions
-  );
+  const h1 = applyInterventions(h1Pre.map(leakyRelu), "hidden_1", interventions);
 
   const h2Pre = linear(h1, weights["policy_hidden_2.weight"], weights["policy_hidden_2.bias"]);
-  const h2 = applyInterventions(
-    h2Pre.map((v) => (v > 0 ? v : 0)),
-    "hidden_2",
-    interventions
-  );
+  const h2 = applyInterventions(h2Pre.map(leakyRelu), "hidden_2", interventions);
 
   // 6. Output Heads
   const phaseLogits = linear(h2, weights["phase_head.weight"], weights["phase_head.bias"]);
@@ -758,11 +917,14 @@ function forwardStep(
     v1,
     tokWeights,
     tokenAttnMaps,
+    tokLangContrib,
     headAttnMaps,
     attnMap,
+    attendedVisual,
     attendedX,
     attendedY,
     matchConf,
+    fusionRaw,
     fusion,
     h1,
     h2,
@@ -773,11 +935,14 @@ function forwardStep(
     actionLogits,
     pose,
     inputsCache: {
+      fusion_raw: fusionRaw,
       hidden_1: fusion,
       hidden_2: h1,
       phase_head: h2,
       motor_head: h2,
       action_head: h2,
+      tok_lang_contrib: tokLangContrib,
+      tok_words: displayWords.slice(),
     } as StepCache,
   };
 }
@@ -787,14 +952,23 @@ function topIncomingEdges(
   inputs: number[],
   k = 4
 ): EdgeLink[][] {
+  // Sort by RAW UNROUNDED |w * x| with deterministic src tie-break BEFORE rounding (strict Python parity)
   return weight.map((row) => {
-    const pairs = row.map((w, src) => ({
-      src,
-      contribution: roundTo(w * inputs[src], 4),
+    const raw = row.map((w, src) => ({ src, rawVal: w * inputs[src] }));
+    raw.sort((a, b) => {
+      const diff = Math.abs(b.rawVal) - Math.abs(a.rawVal);
+      return diff !== 0 ? diff : a.src - b.src;
+    });
+    return raw.slice(0, k).map((item) => ({
+      src: item.src,
+      contribution: roundTo(nz(item.rawVal), 4),
     }));
-    pairs.sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
-    return pairs.slice(0, k);
   });
+}
+
+function formatSigned(n: number): string {
+  const v = nz(n);
+  return `${v >= 0 ? "+" : ""}${v.toFixed(2)}`;
 }
 
 function formatStepCommand(
@@ -806,32 +980,36 @@ function formatStepCommand(
   ax: number,
   ay: number
 ): string {
-  const fmtSigned = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}`;
+  const gripTxt = gripperStateText(gripper);
   if (phase === "NAVIGATE") {
-    return `NAVIGATE Δ(${fmtSigned(dx)}, ${fmtSigned(dy)}, ${fmtSigned(dz)}) → target (${ax.toFixed(2)}, ${ay.toFixed(2)})`;
+    return `NAVIGATE Δ(${formatSigned(dx)}, ${formatSigned(dy)}, ${formatSigned(dz)}) → target (${ax.toFixed(2)}, ${ay.toFixed(2)})`;
   }
   if (phase === "DESCEND") {
-    return `DESCEND Δz=${fmtSigned(dz)} · gripper open (${gripper.toFixed(2)})`;
+    return `DESCEND Δz=${formatSigned(dz)} · ${gripTxt} (${gripper.toFixed(2)})`;
   }
   if (phase === "GRASP") {
-    return `CLOSE_GRIPPER width=${gripper.toFixed(2)}`;
+    return `CLOSE_GRIPPER width=${gripper.toFixed(2)} · ${gripTxt}`;
   }
   if (phase === "LIFT") {
-    return `LIFT Δz=${fmtSigned(dz)} · hold width=${gripper.toFixed(2)}`;
+    if (nz(dz) > 0.05) {
+      return `LIFT Δz=${formatSigned(dz)} · ${gripTxt} (${gripper.toFixed(2)})`;
+    }
+    return `LIFT_STALLED Δz=${formatSigned(dz)} · ${gripTxt} (${gripper.toFixed(2)})`;
   }
   if (phase === "PUSH_SLIDE") {
-    return `PUSH_SLIDE Δx=${fmtSigned(dx)} · width=${gripper.toFixed(2)}`;
+    return `PUSH_SLIDE Δx=${formatSigned(dx)} · ${gripTxt} (${gripper.toFixed(2)})`;
   }
   if (phase === "DONE") {
-    return `TASK_COMPLETE · hold width=${gripper.toFixed(2)}`;
+    return `TASK_COMPLETE · ${gripTxt} (${gripper.toFixed(2)})`;
   }
-  return "HOLD_POSITION · gripper open (0.90)";
+  return `HOLD_POSITION · ${gripTxt} (${gripper.toFixed(2)})`;
 }
 
 function buildStepExplanation(args: {
   stepIdx: number;
   phase: PhaseName;
   displayWords: string[];
+  canonicalWords: string[];
   ax: number;
   ay: number;
   matchConf: number;
@@ -843,12 +1021,14 @@ function buildStepExplanation(args: {
   dy: number;
   dz: number;
   holding: boolean;
+  pushedEver: boolean;
   topRoles: string[];
 }): string {
   const {
     stepIdx,
     phase,
     displayWords,
+    canonicalWords,
     ax,
     ay,
     matchConf,
@@ -856,22 +1036,27 @@ function buildStepExplanation(args: {
     armY,
     armZ,
     gripperCmd,
-    dx,
-    dy,
-    dz,
     holding,
+    pushedEver,
     topRoles,
   } = args;
-  const targetPhrase = displayWords.slice(0, 4).join(" ");
+  const dx = nz(args.dx);
+  const dy = nz(args.dy);
+  const dz = nz(args.dz);
+  const { verb } = parsePromptIntent(canonicalWords);
+  const targetPhrase = targetNounPhrase(displayWords, canonicalWords);
   const distXy = Math.hypot(ax - armX, ay - armY);
   const rolesTxt = topRoles.length > 0 ? topRoles.slice(0, 2).join(" + ") : "policy circuit";
-  const fmtSigned = (n: number) => `${n >= 0 ? "+" : ""}${n.toFixed(2)}`;
+  const gripTxt = gripperStateText(gripperCmd);
 
   if (phase === "HOLD") {
     if (matchConf < 0.45) {
-      return `Step ${stepIdx + 1} · HOLD: "${targetPhrase}" not matched on desk (${Math.trunc(matchConf * 100)}%). Firing [${rolesTxt}] → staying parked.`;
+      return `Step ${stepIdx + 1} · HOLD: "${targetPhrase}" not matched on desk (${Math.trunc(matchConf * 100)}%). Firing [${rolesTxt}] → staying parked (${gripTxt}, ${gripperCmd.toFixed(2)}).`;
     }
-    return `Step ${stepIdx + 1} · HOLD: Instruction requests pause. Firing [${rolesTxt}] → holding position.`;
+    if (verb === "hold") {
+      return `Step ${stepIdx + 1} · HOLD: Instruction requests pause. Firing [${rolesTxt}] → holding position (${gripTxt}, ${gripperCmd.toFixed(2)}).`;
+    }
+    return `Step ${stepIdx + 1} · HOLD: Policy holding on "${targetPhrase}" (${Math.trunc(matchConf * 100)}% match). Firing [${rolesTxt}] → parked (${gripTxt}, ${gripperCmd.toFixed(2)}).`;
   }
   if (phase === "NAVIGATE") {
     const dirs: string[] = [];
@@ -879,26 +1064,41 @@ function buildStepExplanation(args: {
     else if (dx < -0.12) dirs.push("left");
     if (dy > 0.12) dirs.push("forward");
     else if (dy < -0.12) dirs.push("back");
-    const dirStr = dirs.length > 0 ? dirs.join(" & ") : "toward target";
-    return `Step ${stepIdx + 1} · NAVIGATE: Cross-attention locked on "${targetPhrase}" at (${ax.toFixed(2)}, ${ay.toFixed(2)}) (dist ${distXy.toFixed(2)}). Neurons [${rolesTxt}] steer ${dirStr}.`;
+    const dirStr = dirs.length > 0 ? dirs.join(" & ") : "fine-aligning";
+    return `Step ${stepIdx + 1} · NAVIGATE: Cross-attention on "${targetPhrase}" at (${ax.toFixed(2)}, ${ay.toFixed(2)}) (dist ${distXy.toFixed(2)}). Units [${rolesTxt}] steer ${dirStr}.`;
   }
   if (phase === "DESCEND") {
-    return `Step ${stepIdx + 1} · DESCEND: Arm aligned above "${targetPhrase}" (err ${distXy.toFixed(2)}, Z=${armZ.toFixed(2)}). Neurons [${rolesTxt}] command descent (Δz=${fmtSigned(dz)}) with jaws open.`;
+    const zAction =
+      dz < -0.05
+        ? `command descent (Δz=${formatSigned(dz)})`
+        : dz > 0.05
+          ? `drift upward (Δz=${formatSigned(dz)})`
+          : `stall vertically (Δz=${formatSigned(dz)})`;
+    return `Step ${stepIdx + 1} · DESCEND: Arm above "${targetPhrase}" (err ${distXy.toFixed(2)}, Z=${armZ.toFixed(2)}). Units [${rolesTxt}] ${zAction} with ${gripTxt} (${gripperCmd.toFixed(2)}).`;
   }
   if (phase === "GRASP") {
-    return `Step ${stepIdx + 1} · GRASP: Gripper positioned around "${targetPhrase}" at Z=${armZ.toFixed(2)}. Neurons [${rolesTxt}] trigger grasp (width→${gripperCmd.toFixed(2)}).`;
+    return `Step ${stepIdx + 1} · GRASP: Gripper around "${targetPhrase}" at Z=${armZ.toFixed(2)}. Units [${rolesTxt}] command ${gripTxt} (width→${gripperCmd.toFixed(2)}).`;
   }
   if (phase === "LIFT") {
+    const zVerb =
+      dz > 0.05
+        ? `lift upward (Δz=${formatSigned(dz)}, Z=${armZ.toFixed(2)})`
+        : dz < -0.05
+          ? `push downward (Δz=${formatSigned(dz)}, Z=${armZ.toFixed(2)})`
+          : `stall vertically (Δz=${formatSigned(dz)}, Z=${armZ.toFixed(2)})`;
     if (holding) {
-      return `Step ${stepIdx + 1} · LIFT: Tactile contact confirmed on "${targetPhrase}". Neurons [${rolesTxt}] lift upward (Δz=${fmtSigned(dz)}, Z=${armZ.toFixed(2)}).`;
+      return `Step ${stepIdx + 1} · LIFT: Grasp contact latched on "${targetPhrase}". Units [${rolesTxt}] ${zVerb}.`;
     }
-    return `Step ${stepIdx + 1} · RETRACT: Push impulse finished. Neurons [${rolesTxt}] retract arm safely upward (Δz=${fmtSigned(dz)}).`;
+    if (pushedEver) {
+      return `Step ${stepIdx + 1} · RETRACT: Push slide completed. Units [${rolesTxt}] ${zVerb} with ${gripTxt}.`;
+    }
+    return `Step ${stepIdx + 1} · LIFT (EMPTY): Gripper is not holding "${targetPhrase}". Units [${rolesTxt}] ${zVerb} with ${gripTxt}.`;
   }
   if (phase === "PUSH_SLIDE") {
-    const side = dx >= 0 ? "right" : "left";
-    return `Step ${stepIdx + 1} · PUSH: Aligned behind "${targetPhrase}" at table height. Neurons [${rolesTxt}] slide object ${side} (Δx=${fmtSigned(dx)}).`;
+    const side = dx > 0.05 ? "right" : dx < -0.05 ? "left" : "in place";
+    return `Step ${stepIdx + 1} · PUSH: Aligned beside "${targetPhrase}" at Z=${armZ.toFixed(2)}. Units [${rolesTxt}] slide ${side} (Δx=${formatSigned(dx)}) with ${gripTxt}.`;
   }
-  return `Step ${stepIdx + 1} · COMPLETE: "${targetPhrase}" reached target state (Z=${armZ.toFixed(2)}). Neurons [${rolesTxt}] stabilize arm.`;
+  return `Step ${stepIdx + 1} · COMPLETE: "${targetPhrase}" reached terminal state (Z=${armZ.toFixed(2)}). Units [${rolesTxt}] stabilize arm (${gripTxt}).`;
 }
 
 function roundMatrix2D(mat: number[][], decimals: number): number[][] {
@@ -911,16 +1111,69 @@ function roundTensor3D(t: number[][][], decimals: number): number[][][] {
 
 export async function loadSeqVlaBundle(): Promise<SeqVlaBundle> {
   if (!BUNDLE_PROMISE) {
-    const base = import.meta.env.BASE_URL || "./";
+    const base =
+      (typeof import.meta !== "undefined" && import.meta.env?.BASE_URL) || "./";
     const url = `${base.endsWith("/") ? base : `${base}/`}seqvla_bundle.json`;
-    BUNDLE_PROMISE = fetch(url).then((res) => {
-      if (!res.ok) {
-        throw new Error(`Failed to load SeqVLA weights bundle (${res.status})`);
-      }
-      return res.json() as Promise<SeqVlaBundle>;
-    });
+    BUNDLE_PROMISE = fetch(url)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Failed to load SeqVLA weights bundle (${res.status})`);
+        }
+        return res.json() as Promise<SeqVlaBundle>;
+      })
+      .catch((err) => {
+        BUNDLE_PROMISE = null;
+        throw err;
+      });
   }
   return BUNDLE_PROMISE;
+}
+
+/** Fast 1-step forward pass for interactive Field Guide attention sandboxes (no 18-step rollout overhead). */
+export function runSingleStepInBrowser(
+  bundle: SeqVlaBundle,
+  prompt: string,
+  objectsRaw: SceneObject[],
+  armState: number[] = DEFAULT_ARM_STATE,
+  interventions: Record<string, number> = {}
+) {
+  const simObjects: SceneObject[] = objectsRaw.map((o, idx) => ({
+    id: o.id || `obj-${idx}`,
+    color: o.color,
+    shape: o.shape,
+    x: o.x,
+    y: o.y,
+    scale: o.scale ?? 0.145,
+    z_lift: o.z_lift ?? 0.0,
+  }));
+  const frameChw = renderTabletopClean(simObjects);
+  const { tokenIds, displayWords, canonicalWords } = tokenizePrompt(prompt);
+  const out = forwardStep(
+    bundle.weights,
+    frameChw,
+    tokenIds,
+    displayWords,
+    armState,
+    interventions
+  );
+  const phaseProbs = softmax(out.phaseLogits);
+  const actProbs = softmax(out.actionLogits);
+  return {
+    attention_map: roundMatrix2D(out.attnMap, 4),
+    head_attention_maps: roundTensor3D(out.headAttnMaps, 4),
+    attended_xy: [roundTo(out.attendedX, 4), roundTo(out.attendedY, 4)] as [number, number],
+    match_confidence: roundTo(out.matchConf, 4),
+    phase: PHASE_NAMES[argmax(phaseProbs)],
+    action_name: ACTION_NAMES[argmax(actProbs)],
+    input_frame_rgb_b64: encodeRgbFrameB64(frameChw),
+    tokens: displayWords.map((word, i) => ({
+      word,
+      canonical: canonicalWords[i],
+      weight: roundTo(out.tokWeights[i], 4),
+      attention_map: roundMatrix2D(out.tokenAttnMaps[i], 4),
+      lang_fusion_contrib: out.tokLangContrib[i].map((v) => roundTo(nz(v), 4)),
+    })) as TokenInfo[],
+  };
 }
 
 export function runEpisodeInBrowser(
@@ -928,10 +1181,13 @@ export function runEpisodeInBrowser(
   prompt: string,
   objectsRaw: SceneObject[],
   interventions: Record<string, number> = {},
-  maxSteps = 18
+  maxSteps = 18,
+  options: EpisodeRunOptions = {}
 ): EpisodeResponse {
   const episodeId = NEXT_EPISODE_ID++;
   const { weights, labels } = bundle;
+  const perturbations = options.perturbations ?? [];
+  const openLoopFrozenVision = Boolean(options.openLoopFrozenVision);
 
   const simObjects: SceneObject[] = objectsRaw.map((o, idx) => ({
     id: o.id || `obj-${idx}`,
@@ -943,14 +1199,26 @@ export function runEpisodeInBrowser(
     z_lift: 0.0,
   }));
 
-  let [armX, armY, armZ, armGrip] = DEFAULT_ARM_STATE;
+  const initArm =
+    options.startArm && options.startArm.length >= 4
+      ? options.startArm.slice(0, 4)
+      : DEFAULT_ARM_STATE.slice(0, 4);
+  let [armX, armY, armZ, armGrip] = initArm;
   let contact = 0.0;
   let heldObjId: string | null = null;
+  let pushedObjId: string | null = null;
+  let pushComplete = false;
+  let approachedOpenLow = false;
   const pushedDist: Record<string, number> = Object.fromEntries(
     simObjects.map((o) => [o.id, 0.0])
   );
 
   const { tokenIds, displayWords, canonicalWords } = tokenizePrompt(prompt);
+  const {
+    verb: promptVerb,
+    color: promptColor,
+    shape: promptShape,
+  } = parsePromptIntent(canonicalWords);
 
   const steps: EpisodeStep[] = [];
   const stepCaches: StepCache[] = [];
@@ -960,6 +1228,8 @@ export function runEpisodeInBrowser(
   let maxLiftedHeight = 0;
   let graspedEverId: string | null = null;
   let pushedEver = false;
+  let prevFrameChw: number[][][] | null = null;
+  let frozenVisCache: FrozenVisionCache | null = null;
 
   const h1Labels = labels.hidden_1;
   const h2Labels = labels.hidden_2;
@@ -971,17 +1241,44 @@ export function runEpisodeInBrowser(
   };
 
   for (let stepIdx = 0; stepIdx < maxSteps; stepIdx++) {
+    // Apply scheduled mid-rollout perturbations if target is not currently held
+    for (const p of perturbations) {
+      if (p.step === stepIdx) {
+        const targetObj = simObjects.find((o) => o.id === p.object_id);
+        if (targetObj && heldObjId !== targetObj.id) {
+          targetObj.x = clamp(p.x, 0.08, 0.92);
+          targetObj.y = clamp(p.y, 0.16, 0.88);
+        }
+      }
+    }
+
     const frameChw = renderTabletopClean(simObjects);
-    const t0 = performance.now();
+    const framePixelDelta = maxFrameDelta(frameChw, prevFrameChw);
+    prevFrameChw = frameChw;
+    const inputFrameB64 = encodeRgbFrameB64(frameChw);
+
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
     const out = forwardStep(
       weights,
       frameChw,
       tokenIds,
+      displayWords,
       [armX, armY, armZ, armGrip, contact],
-      interventions
+      interventions,
+      openLoopFrozenVision && stepIdx > 0 ? frozenVisCache : null
     );
-    const elapsedMs = performance.now() - t0;
+    const elapsedMs =
+      (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
     totalMs += elapsedMs;
+
+    if (openLoopFrozenVision && stepIdx === 0) {
+      frozenVisCache = {
+        attendedVisual: out.attendedVisual.slice(),
+        attendedX: out.attendedX,
+        attendedY: out.attendedY,
+        matchConf: out.matchConf,
+      };
+    }
 
     stepCaches.push(out.inputsCache);
 
@@ -993,9 +1290,9 @@ export function runEpisodeInBrowser(
     const actIdx = argmax(actProbs);
     const actionName = ACTION_NAMES[actIdx];
 
-    const dx = roundTo(out.deltaXyz[0], 4);
-    const dy = roundTo(out.deltaXyz[1], 4);
-    const dz = roundTo(out.deltaXyz[2], 4);
+    const dx = roundTo(nz(out.deltaXyz[0]), 4);
+    const dy = roundTo(nz(out.deltaXyz[1]), 4);
+    const dz = roundTo(nz(out.deltaXyz[2]), 4);
     const gripperCmd = roundTo(out.gripper, 4);
     const px = roundTo(out.pose[0], 4);
     const py = roundTo(out.pose[1], 4);
@@ -1009,13 +1306,29 @@ export function runEpisodeInBrowser(
       canonical: canonicalWords[i],
       weight: roundTo(out.tokWeights[i], 4),
       attention_map: roundMatrix2D(out.tokenAttnMaps[i], 4),
+      lang_fusion_contrib: out.tokLangContrib[i].map((v) => roundTo(nz(v), 4)),
     }));
 
-    const edgesH1 = topIncomingEdges(weights["policy_hidden_1.weight"], out.inputsCache.hidden_1, 4);
-    const edgesH2 = topIncomingEdges(weights["policy_hidden_2.weight"], out.inputsCache.hidden_2, 4);
-    const edgesPhase = topIncomingEdges(weights["phase_head.weight"], out.inputsCache.phase_head, 4);
-    const edgesMotor = topIncomingEdges(weights["motor_head.weight"], out.inputsCache.motor_head, 4);
-    const edgesAction = topIncomingEdges(weights["action_type_head.weight"], out.inputsCache.action_head, 4);
+    const edgesH1 = topIncomingEdges(
+      weights["policy_hidden_1.weight"],
+      out.inputsCache.hidden_1,
+      4
+    );
+    const edgesH2 = topIncomingEdges(
+      weights["policy_hidden_2.weight"],
+      out.inputsCache.hidden_2,
+      4
+    );
+    const edgesPhase = topIncomingEdges(
+      weights["phase_head.weight"],
+      out.inputsCache.phase_head,
+      4
+    );
+    const edgesMotor = topIncomingEdges(
+      weights["motor_head.weight"],
+      out.inputsCache.motor_head,
+      4
+    );
 
     const topRoles: string[] = [];
     for (const edge of edgesPhase[phaseIdx]) {
@@ -1027,7 +1340,7 @@ export function runEpisodeInBrowser(
     if (topRoles.length < 2) {
       const sortedH1 = out.h1
         .map((val, idx) => ({ val, idx }))
-        .sort((a, b) => b.val - a.val)
+        .sort((a, b) => b.val - a.val || a.idx - b.idx)
         .slice(0, 3);
       for (const { val, idx } of sortedH1) {
         if (val > 0.15) {
@@ -1041,6 +1354,7 @@ export function runEpisodeInBrowser(
       stepIdx,
       phase: phaseName,
       displayWords,
+      canonicalWords,
       ax,
       ay,
       matchConf,
@@ -1052,6 +1366,7 @@ export function runEpisodeInBrowser(
       dy,
       dz,
       holding: heldObjId !== null,
+      pushedEver,
       topRoles,
     });
 
@@ -1064,16 +1379,18 @@ export function runEpisodeInBrowser(
       phase: phaseName,
       phase_index: phaseIdx,
       phase_probabilities: phaseProbs.map((v) => roundTo(v, 4)),
-      phase_logits: out.phaseLogits.map((v) => roundTo(v, 4)),
+      phase_logits: out.phaseLogits.map((v) => roundTo(nz(v), 4)),
       action_name: actionName,
       action_index: actIdx,
       action_probabilities: actProbs.map((v) => roundTo(v, 4)),
-      action_logits: out.actionLogits.map((v) => roundTo(v, 4)),
+      action_logits: out.actionLogits.map((v) => roundTo(nz(v), 4)),
       delta: { dx, dy, dz },
       gripper_cmd: gripperCmd,
       pose: { x: px, y: py, z: pz },
       command: formatStepCommand(phaseName, dx, dy, dz, gripperCmd, ax, ay),
       explanation,
+      input_frame_rgb_b64: inputFrameB64,
+      frame_pixel_delta: framePixelDelta,
       arm: {
         x: roundTo(armX, 4),
         y: roundTo(armY, 4),
@@ -1081,6 +1398,7 @@ export function runEpisodeInBrowser(
         gripper: roundTo(armGrip, 4),
         contact: roundTo(contact, 2),
         holding_id: heldObjId,
+        push_complete: pushComplete,
       },
       objects: simObjects.map((o) => ({
         id: o.id,
@@ -1100,11 +1418,11 @@ export function runEpisodeInBrowser(
       fusion: out.fusion.map((val, i) => ({
         label: fusLabels[i],
         category: categories.fusion[i] ?? "other",
-        value: roundTo(val, 4),
+        value: roundTo(nz(val), 4),
       })),
       activations: {
-        hidden_1: out.h1.map((v) => roundTo(v, 4)),
-        hidden_2: out.h2.map((v) => roundTo(v, 4)),
+        hidden_1: out.h1.map((v) => roundTo(nz(v), 4)),
+        hidden_2: out.h2.map((v) => roundTo(nz(v), 4)),
       },
       active_fraction: {
         hidden_1: roundTo(h1Active, 4),
@@ -1115,7 +1433,6 @@ export function runEpisodeInBrowser(
         h2: edgesH2,
         phase: edgesPhase,
         motor: edgesMotor,
-        action: edgesAction,
       },
     });
 
@@ -1133,15 +1450,22 @@ export function runEpisodeInBrowser(
       holdStreak = 0;
     }
 
-    // Physics integration
+    // Pure continuous-jaw kinematic physics (1:1 parity with backend/app/episode.py)
     const xyGain = 0.145;
     const zGain = 0.165;
     const prevX = armX;
     const prevY = armY;
+    const prevGrip = armGrip;
     armX = clamp(armX + dx * xyGain, 0.08, 0.92);
     armY = clamp(armY + dy * xyGain, 0.16, 0.9);
     armZ = clamp(armZ + dz * zGain, 0.16, 0.88);
     armGrip = clamp(armGrip + 0.78 * (gripperCmd - armGrip), 0.12, 0.95);
+
+    if (armZ <= 0.36 && prevGrip >= 0.55 && heldObjId === null) {
+      approachedOpenLow = true;
+    } else if (armZ > 0.48) {
+      approachedOpenLow = false;
+    }
 
     if (heldObjId !== null) {
       const heldObj = simObjects.find((o) => o.id === heldObjId);
@@ -1149,6 +1473,7 @@ export function runEpisodeInBrowser(
         if (heldObj) heldObj.z_lift = 0.0;
         heldObjId = null;
         contact = 0.0;
+        approachedOpenLow = false;
       } else {
         heldObj.x = armX;
         heldObj.y = armY;
@@ -1156,7 +1481,8 @@ export function runEpisodeInBrowser(
         maxLiftedHeight = Math.max(maxLiftedHeight, heldObj.z_lift);
       }
     } else {
-      if (actionName === "PICK" || phaseName === "GRASP") {
+      // Pure kinematic grasp latch
+      if ((prevGrip >= 0.42 || approachedOpenLow) && gripperCmd < 0.68) {
         let bestObj: SceneObject | null = null;
         let bestD = 0.088;
         for (const obj of simObjects) {
@@ -1169,18 +1495,20 @@ export function runEpisodeInBrowser(
         if (bestObj !== null) {
           const graspZ = GRASP_Z_BY_SHAPE[bestObj.shape];
           const targetGrip = GRIPPER_BY_SHAPE[bestObj.shape];
-          if (
-            armZ <= graspZ + 0.075 &&
-            armGrip <= targetGrip + 0.24 &&
-            gripperCmd < 0.68
-          ) {
+          if (armZ <= graspZ + 0.075 && armGrip <= targetGrip + 0.24) {
             heldObjId = bestObj.id;
             graspedEverId = bestObj.id;
             contact = 1.0;
           }
         }
       }
-      if (heldObjId === null && armZ <= 0.28 && Math.abs(armX - prevX) > 0.025) {
+      // Pure kinematic closed-jaw push contact
+      if (
+        heldObjId === null &&
+        armGrip <= 0.52 &&
+        armZ <= 0.28 &&
+        Math.abs(armX - prevX) > 0.025
+      ) {
         const moveDx = armX - prevX;
         for (const obj of simObjects) {
           const d = Math.hypot(prevX - obj.x, prevY - obj.y);
@@ -1191,7 +1519,9 @@ export function runEpisodeInBrowser(
             pushedDist[obj.id] = (pushedDist[obj.id] ?? 0.0) + Math.abs(obj.x - oldOx);
             if (pushedDist[obj.id] >= 0.15) {
               contact = 1.0;
+              pushComplete = true;
               pushedEver = true;
+              pushedObjId = obj.id;
             }
           }
         }
@@ -1219,10 +1549,35 @@ export function runEpisodeInBrowser(
     Array.from({ length: numSteps }, (__, t) => steps[t].fusion[n].value)
   );
 
-  let outcome: EpisodeResponse["outcome"] = "INCOMPLETE";
-  if (heldObjId !== null && maxLiftedHeight >= 0.35) outcome = "PICKED";
-  else if (pushedEver) outcome = "PUSHED";
-  else if (steps.length > 0 && steps[steps.length - 1].phase === "HOLD") outcome = "HELD";
+  // Target-aware & verb-aware outcome evaluation
+  let outcome: EpisodeOutcome = "INCOMPLETE";
+  if (heldObjId !== null && maxLiftedHeight >= 0.35) {
+    const heldObj = simObjects.find((o) => o.id === heldObjId);
+    if (promptVerb === "push") {
+      outcome = "WRONG_TARGET";
+    } else if (heldObj && (promptColor !== null || promptShape !== null)) {
+      outcome = objectMatchesPrompt(heldObj, promptColor, promptShape)
+        ? "PICKED"
+        : "WRONG_TARGET";
+    } else {
+      outcome = "PICKED";
+    }
+  } else if (pushedEver) {
+    if (promptVerb === "pick") {
+      outcome = "INCOMPLETE";
+    } else {
+      const pushedObj = simObjects.find((o) => o.id === pushedObjId);
+      if (pushedObj && (promptColor !== null || promptShape !== null)) {
+        outcome = objectMatchesPrompt(pushedObj, promptColor, promptShape)
+          ? "PUSHED"
+          : "WRONG_TARGET";
+      } else {
+        outcome = "PUSHED";
+      }
+    }
+  } else if (steps.length > 0 && steps[steps.length - 1].phase === "HOLD") {
+    outcome = "HELD";
+  }
 
   return {
     episode_id: episodeId,
@@ -1232,7 +1587,9 @@ export function runEpisodeInBrowser(
     interventions,
     outcome,
     grasped_object_id: graspedEverId,
+    pushed_object_id: pushedObjId,
     max_lifted_height: roundTo(maxLiftedHeight, 3),
+    open_loop_frozen_vision: openLoopFrozenVision,
     phase_names: PHASE_NAMES,
     motor_names: MOTOR_NAMES,
     action_names: ACTION_NAMES,
@@ -1244,6 +1601,11 @@ export function runEpisodeInBrowser(
     },
     neuron_categories: categories,
     neuron_correlations: labels.correlations ?? {
+      fusion: [],
+      hidden_1: [],
+      hidden_2: [],
+    },
+    neuron_causal_effects: labels.causal_effects ?? {
       fusion: [],
       hidden_1: [],
       hidden_2: [],
@@ -1268,10 +1630,68 @@ export function inspectNeuronInBrowser(
   if (!cached || stepIdx < 0 || stepIdx >= cached.stepCaches.length) {
     return null;
   }
+  // True LRU refresh
+  EPISODE_CACHE.delete(episodeId);
+  EPISODE_CACHE.set(episodeId, cached);
 
   const { weights, labels } = bundle;
+  const cacheStep = cached.stepCaches[stepIdx];
+
+  if (layer === "fusion") {
+    const fusLabels = labels.fusion;
+    if (index < 0 || index >= fusLabels.length) return null;
+    const preVal = cacheStep.fusion_raw[index];
+    let postVal = cacheStep.hidden_1[index];
+    const key = `fusion:${index}`;
+    const intervened = key in cached.interventions;
+    if (intervened) postVal = cached.interventions[key];
+
+    const terms: NeuronContribution[] = [];
+    let bias = 0.0;
+    let actFn = "Channel";
+    if (index >= 15 && index <= 19) {
+      const langIdx = index - 15;
+      bias = weights["lang_policy_proj.bias"][langIdx];
+      const words = cacheStep.tok_words;
+      const contrib = cacheStep.tok_lang_contrib;
+      const rawTerms = words.map((w, ti) => ({
+        ti,
+        w,
+        val: contrib[ti][langIdx],
+      }));
+      rawTerms.sort((a, b) => Math.abs(b.val) - Math.abs(a.val) || a.ti - b.ti);
+      for (const item of rawTerms) {
+        terms.push({
+          index: item.ti,
+          label: `word "${item.w}"`,
+          input: 1.0,
+          weight: roundTo(nz(item.val), 4),
+          contribution: roundTo(nz(item.val), 4),
+        });
+      }
+      actFn = "Tanh";
+    }
+
+    return {
+      layer: "fusion",
+      index,
+      step: stepIdx,
+      label: `F-${String(index + 1).padStart(2, "0")} (${fusLabels[index]})`,
+      semantic_label: fusLabels[index],
+      inference_id: episodeId,
+      activation_fn: actFn,
+      bias: roundTo(nz(bias), 4),
+      pre_activation: roundTo(nz(preVal), 4),
+      activation: roundTo(nz(postVal), 4),
+      intervened,
+      correlation: labels.correlations?.fusion?.[index] ?? null,
+      causal_effect: labels.causal_effects?.fusion?.[index] ?? null,
+      contributions: terms,
+    };
+  }
+
   const specs: Record<
-    NeuronLayer,
+    Exclude<NeuronLayer, "fusion">,
     {
       weight: number[][];
       bias: number[];
@@ -1284,7 +1704,7 @@ export function inspectNeuronInBrowser(
     hidden_1: {
       weight: weights["policy_hidden_1.weight"],
       bias: weights["policy_hidden_1.bias"],
-      actFn: "ReLU",
+      actFn: "LeakyReLU",
       inputLabels: labels.fusion,
       outLabels: labels.hidden_1,
       prefix: "H1",
@@ -1292,7 +1712,7 @@ export function inspectNeuronInBrowser(
     hidden_2: {
       weight: weights["policy_hidden_2.weight"],
       bias: weights["policy_hidden_2.bias"],
-      actFn: "ReLU",
+      actFn: "LeakyReLU",
       inputLabels: labels.hidden_1,
       outLabels: labels.hidden_2,
       prefix: "H2",
@@ -1324,18 +1744,23 @@ export function inspectNeuronInBrowser(
   };
 
   const spec = specs[layer];
-  const x = cached.stepCaches[stepIdx][layer];
+  if (!spec || index < 0 || index >= spec.weight.length) {
+    return null;
+  }
+
+  const x = cacheStep[layer];
   const wRow = spec.weight[index];
   const bias = spec.bias[index];
 
-  const terms: NeuronContribution[] = wRow.map((wi, i) => ({
-    index: i,
-    label: spec.inputLabels[i],
-    input: roundTo(x[i], 4),
-    weight: roundTo(wi, 4),
-    contribution: roundTo(x[i] * wi, 4),
+  const rawTerms = wRow.map((wi, i) => ({ i, xi: x[i], wi, rawC: x[i] * wi }));
+  rawTerms.sort((a, b) => Math.abs(b.rawC) - Math.abs(a.rawC) || a.i - b.i);
+  const terms: NeuronContribution[] = rawTerms.map((item) => ({
+    index: item.i,
+    label: spec.inputLabels[item.i],
+    input: roundTo(nz(item.xi), 4),
+    weight: roundTo(nz(item.wi), 4),
+    contribution: roundTo(nz(item.rawC), 4),
   }));
-  terms.sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
 
   let preVal = bias;
   for (let i = 0; i < wRow.length; i++) {
@@ -1344,15 +1769,15 @@ export function inspectNeuronInBrowser(
 
   let actFn = spec.actFn;
   let postVal = preVal;
-  if (actFn === "ReLU") {
-    postVal = Math.max(0.0, preVal);
+  if (actFn === "LeakyReLU") {
+    postVal = leakyRelu(preVal);
   } else if (actFn === "Tanh/Sigmoid") {
     postVal = index === 3 ? sigmoid(preVal) : Math.tanh(preVal);
     actFn = index === 3 ? "Sigmoid" : "Tanh";
   }
 
   const key = `${layer}:${index}`;
-  const intervened = key in cached.interventions;
+  const intervened = GATED_LAYERS.has(layer) && key in cached.interventions;
   if (intervened) {
     postVal = cached.interventions[key];
   }
@@ -1364,6 +1789,19 @@ export function inspectNeuronInBrowser(
     : `${spec.prefix}-${String(index + 1).padStart(2, "0")}`;
   const labelStr = isHead ? code : `${code} (${spec.outLabels[index]})`;
 
+  const corrList =
+    layer === "hidden_1"
+      ? labels.correlations?.hidden_1
+      : layer === "hidden_2"
+        ? labels.correlations?.hidden_2
+        : undefined;
+  const causalList =
+    layer === "hidden_1"
+      ? labels.causal_effects?.hidden_1
+      : layer === "hidden_2"
+        ? labels.causal_effects?.hidden_2
+        : undefined;
+
   return {
     layer,
     index,
@@ -1372,10 +1810,12 @@ export function inspectNeuronInBrowser(
     semantic_label: spec.outLabels[index],
     inference_id: episodeId,
     activation_fn: actFn,
-    bias: roundTo(bias, 4),
-    pre_activation: roundTo(preVal, 4),
-    activation: roundTo(postVal, 4),
+    bias: roundTo(nz(bias), 4),
+    pre_activation: roundTo(nz(preVal), 4),
+    activation: roundTo(nz(postVal), 4),
     intervened,
+    correlation: corrList?.[index] ?? null,
+    causal_effect: causalList?.[index] ?? null,
     contributions: terms,
   };
 }

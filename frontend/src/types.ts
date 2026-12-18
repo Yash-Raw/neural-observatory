@@ -11,6 +11,13 @@ export type SceneObject = {
   z_lift?: number;
 };
 
+export type PerturbationSpec = {
+  step: number;
+  object_id: string;
+  x: number;
+  y: number;
+};
+
 export type PhaseName =
   | "HOLD"
   | "NAVIGATE"
@@ -20,8 +27,14 @@ export type PhaseName =
   | "PUSH_SLIDE"
   | "DONE";
 
-export type DetailTab = "vision" | "neuron" | "decision";
-export type NeuronLayer = "hidden_1" | "hidden_2" | "phase_head" | "motor_head" | "action_head";
+export type DetailTab = "neuron" | "decision";
+export type NeuronLayer =
+  | "fusion"
+  | "hidden_1"
+  | "hidden_2"
+  | "phase_head"
+  | "motor_head"
+  | "action_head";
 
 export type SelectedNeuron = {
   layer: NeuronLayer;
@@ -43,6 +56,7 @@ export type TokenInfo = {
   canonical: string;
   weight: number;
   attention_map: number[][];
+  lang_fusion_contrib?: number[];
 };
 
 export type FusionItem = {
@@ -63,6 +77,14 @@ export type ArmState = {
   gripper: number;
   contact: number;
   holding_id: string | null;
+  push_complete?: boolean;
+};
+
+export type CausalEffect = {
+  pick_outcome: string;
+  pick_grasped: string | null;
+  delta_lift: number;
+  push_outcome: string;
 };
 
 export type EpisodeStep = {
@@ -81,6 +103,8 @@ export type EpisodeStep = {
   pose: { x: number; y: number; z: number };
   command: string;
   explanation: string;
+  input_frame_rgb_b64?: string;
+  frame_pixel_delta?: number;
   arm: ArmState;
   objects: SceneObject[];
   tokens: TokenInfo[];
@@ -103,9 +127,10 @@ export type EpisodeStep = {
     h2: EdgeLink[][];
     phase: EdgeLink[][];
     motor: EdgeLink[][];
-    action: EdgeLink[][];
   };
 };
+
+export type EpisodeOutcome = "PICKED" | "PUSHED" | "HELD" | "WRONG_TARGET" | "INCOMPLETE";
 
 export type EpisodeResponse = {
   episode_id: number;
@@ -113,9 +138,11 @@ export type EpisodeResponse = {
   total_elapsed_ms: number;
   prompt: string;
   interventions: Record<string, number>;
-  outcome: "PICKED" | "PUSHED" | "HELD" | "INCOMPLETE";
+  outcome: EpisodeOutcome;
   grasped_object_id: string | null;
+  pushed_object_id?: string | null;
   max_lifted_height: number;
+  open_loop_frozen_vision?: boolean;
   phase_names: PhaseName[];
   motor_names: string[];
   action_names: string[];
@@ -131,9 +158,14 @@ export type EpisodeResponse = {
     hidden_2: string[];
   };
   neuron_correlations: {
-    fusion: number[];
-    hidden_1: number[];
-    hidden_2: number[];
+    fusion: (number | null)[];
+    hidden_1: (number | null)[];
+    hidden_2: (number | null)[];
+  };
+  neuron_causal_effects?: {
+    fusion: (CausalEffect | null)[];
+    hidden_1: (CausalEffect | null)[];
+    hidden_2: (CausalEffect | null)[];
   };
   raster: {
     hidden_1: number[][];
@@ -163,5 +195,7 @@ export type NeuronDetail = {
   pre_activation: number;
   activation: number;
   intervened?: boolean;
+  correlation?: number | null;
+  causal_effect?: CausalEffect | null;
   contributions: NeuronContribution[];
 };

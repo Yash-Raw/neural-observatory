@@ -14,12 +14,15 @@ NUM_HEADS = 2
 FUSION_DIM = 25
 H1_DIM = 24
 H2_DIM = 16
+LEAKY_SLOPE = 0.01
+POE_TEMP = 2.0
 
 ACTION_NAMES = ["PICK", "PUSH", "HOLD"]
 PHASE_NAMES = ["HOLD", "NAVIGATE", "DESCEND", "GRASP", "LIFT", "PUSH_SLIDE", "DONE"]
 MOTOR_NAMES = ["ΔX (Left/Right)", "ΔY (Back/Front)", "ΔZ (Down/Up)", "Gripper Width"]
 COLOR_NAMES = ["red", "blue", "green", "yellow"]
 SHAPE_NAMES = ["cup", "block", "bowl"]
+GATED_LAYERS = ("fusion", "hidden_1", "hidden_2")
 
 DEFAULT_ARM_STATE = [0.50, 0.84, 0.78, 0.90, 0.0]
 
@@ -145,7 +148,17 @@ class InterventionGate(nn.Module):
         if not interventions:
             return x
         prefix = f"{self.layer_name}:"
-        matched = [(int(k.split(":", 1)[1]), float(v)) for k, v in interventions.items() if k.startswith(prefix)]
+        matched: list[tuple[int, float]] = []
+        for k, v in interventions.items():
+            if not k.startswith(prefix):
+                continue
+            raw_idx = k.split(":", 1)[1]
+            if not raw_idx.isdigit():
+                continue
+            fval = float(v)
+            if not math.isfinite(fval):
+                continue
+            matched.append((int(raw_idx), fval))
         if not matched:
             return x
         out = x.clone()
@@ -157,7 +170,7 @@ class InterventionGate(nn.Module):
 
 
 class SeqVLA(nn.Module):
-    """Closed-loop Vision-Language-Action network with multi-head cross-attention and causal hooks."""
+    """Closed-loop Vision-Language-Action network with causal per-token multi-head cross-attention."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -173,7 +186,7 @@ class SeqVLA(nn.Module):
         self.visual_key = nn.Conv2d(16, 16, kernel_size=1)
         self.visual_val = nn.Conv2d(16, 12, kernel_size=1)
 
-        # Language Encoder + Multi-Head Vision-Language Cross-Attention
+        # Language Encoder + Causal Per-Token Multi-Head Vision-Language Cross-Attention
         self.lang_embed = nn.Embedding(len(VOCAB), 16, padding_idx=0)
         self.lang_attn = nn.Linear(16, 1)
         self.lang_visual_query = nn.Linear(16, 16)
@@ -184,13 +197,13 @@ class SeqVLA(nn.Module):
         # [12 attended visual + 2 attended xy + 1 match conf + 5 lang intent + 5 arm proprioception]
         self.fusion_gate = InterventionGate("fusion")
 
-        # Policy / VLM Decision FFN Layers: 25 -> 24 -> 16
+        # Policy / VLM Decision FFN Layers: 25 -> 24 -> 16 (LeakyReLU avoids dead units)
         self.policy_hidden_1 = nn.Linear(FUSION_DIM, H1_DIM)
-        self.policy_act_1 = nn.ReLU()
+        self.policy_act_1 = nn.LeakyReLU(LEAKY_SLOPE)
         self.h1_gate = InterventionGate("hidden_1")
 
         self.policy_hidden_2 = nn.Linear(H1_DIM, H2_DIM)
-        self.policy_act_2 = nn.ReLU()
+        self.policy_act_2 = nn.LeakyReLU(LEAKY_SLOPE)
         self.h2_gate = InterventionGate("hidden_2")
 
         # Decision & Continuous Motor Output Heads
@@ -214,7 +227,7 @@ class SeqVLA(nn.Module):
                 if mod.bias is not None:
                     nn.init.zeros_(mod.bias)
             elif isinstance(mod, nn.Linear):
-                nn.init.kaiming_uniform_(mod.weight, nonlinearity="relu")
+                nn.init.kaiming_uniform_(mod.weight, a=LEAKY_SLOPE, nonlinearity="leaky_relu")
                 if mod.bias is not None:
                     nn.init.constant_(mod.bias, 0.04)
             elif isinstance(mod, nn.Embedding):
@@ -228,8 +241,10 @@ class SeqVLA(nn.Module):
         token_ids: torch.Tensor,
         arm_state: torch.Tensor | None = None,
         interventions: dict[str, float] | None = None,
+        frozen_vision: dict[str, torch.Tensor] | None = None,
     ) -> dict[str, torch.Tensor]:
         bsz = image.size(0)
+        seq_len = token_ids.size(1)
         if arm_state is None:
             arm_state = torch.tensor(DEFAULT_ARM_STATE, dtype=image.dtype, device=image.device).unsqueeze(0).expand(bsz, -1)
 
@@ -244,30 +259,52 @@ class SeqVLA(nn.Module):
         emb = self.lang_embed(token_ids)  # (B, T, 16)
         tok_scores = self.lang_attn(emb).squeeze(-1)
         tok_scores = tok_scores.masked_fill(~pad_mask, -1e9)
-        tok_weights = F.softmax(tok_scores, dim=-1)
+        tok_weights = F.softmax(tok_scores, dim=-1)  # (B, T)
         lang_vec = torch.bmm(tok_weights.unsqueeze(1), emb).squeeze(1)  # (B, 16)
 
-        # 3. Multi-head Vision-Language Cross-Attention (2 heads)
-        query = self.lang_visual_query(lang_vec)  # (B, 16)
-        q_heads = query.view(bsz, NUM_HEADS, 8, 1)
-        k_heads = v_keys.view(bsz, NUM_HEADS, 8, GRID_SIZE * GRID_SIZE)
-        scales = F.softplus(self.attn_scale).view(1, NUM_HEADS, 1)
+        # Exact per-word additive contribution to pre-tanh lang_policy (B, T, 5)
+        tok_lang_contrib = F.linear(emb, self.lang_policy_proj.weight) * tok_weights.unsqueeze(-1)
 
-        head_logits = (k_heads * q_heads).sum(dim=2) / math.sqrt(8.0) * scales  # (B, 2, 64)
-        head_attn = F.softmax(head_logits, dim=-1).view(bsz, NUM_HEADS, GRID_SIZE, GRID_SIZE)
-        attn_map = head_attn.mean(dim=1, keepdim=True)  # (B, 1, 8, 8)
-
-        # Per-token spatial cross-attention maps (showing where each word looks on the table)
+        # 3. Genuine Causal Per-Token Multi-Head Cross-Attention (2 heads, 1/sqrt(8) everywhere)
+        # Head 0 specializes on color/appearance grounding; Head 1 specializes on shape/object grounding.
         tok_queries = self.lang_visual_query(emb)  # (B, T, 16)
-        k_flat = v_keys.flatten(2)  # (B, 16, 64)
-        tok_attn_logits = torch.bmm(tok_queries, k_flat) / math.sqrt(16.0) * F.softplus(self.attn_scale.mean())
-        token_attn_maps = F.softmax(tok_attn_logits, dim=-1).view(bsz, token_ids.size(1), GRID_SIZE, GRID_SIZE)
+        q_th = tok_queries.view(bsz, seq_len, NUM_HEADS, 8, 1)
+        k_heads = v_keys.view(bsz, 1, NUM_HEADS, 8, GRID_SIZE * GRID_SIZE)
+        scales = F.softplus(self.attn_scale).view(1, 1, NUM_HEADS, 1)
+
+        tok_head_logits = (q_th * k_heads).sum(dim=3) / math.sqrt(8.0) * scales  # (B, T, 2, 64)
+        tok_head_attn = F.softmax(tok_head_logits, dim=-1)  # (B, T, 2, 64)
+
+        # Per-token spatial attention maps (mean across both heads), causally aggregated below
+        token_attn_maps = tok_head_attn.mean(dim=2).view(bsz, seq_len, GRID_SIZE, GRID_SIZE)  # (B, T, 8, 8)
+
+        # Causal Product-of-Experts intersection across active prompt tokens per head
+        # Because log(1/64) is spatially constant, uniform verb maps add zero distortion while
+        # color + shape token maps intersect sharply onto the exact target cell.
+        tw = tok_weights[:, :, None, None]  # (B, T, 1, 1)
+        head_log_poe = (tw * torch.log(tok_head_attn.clamp(min=1e-7))).sum(dim=1)  # (B, 2, 64)
+        head_attn = F.softmax(head_log_poe * POE_TEMP, dim=-1).view(bsz, NUM_HEADS, GRID_SIZE, GRID_SIZE)
+
+        # Combined spatial map directly intersects per-token spatial maps (strict d(out)/d(token_attn_maps) != 0)
+        tok_log_poe = (tok_weights[:, :, None] * torch.log(token_attn_maps.flatten(2).clamp(min=1e-7))).sum(dim=1)  # (B, 64)
+        attn_map = F.softmax(tok_log_poe * POE_TEMP, dim=-1).view(bsz, 1, GRID_SIZE, GRID_SIZE)
 
         v_vals_h = v_vals.view(bsz, NUM_HEADS, 6, GRID_SIZE, GRID_SIZE)
         attended_visual = (v_vals_h * head_attn.unsqueeze(2)).sum(dim=(3, 4)).reshape(bsz, 12)
         attended_x = (attn_map * self.grid_x).sum(dim=(2, 3))
         attended_y = (attn_map * self.grid_y).sum(dim=(2, 3))
-        match_conf = torch.sigmoid(head_logits.amax(dim=2).mean(dim=1, keepdim=True) * 0.5)
+
+        # Joint cross-head evidence at the same spatial patch drives match_confidence:
+        # Both color AND shape must agree at a common patch for high confidence.
+        pooled_head_logits = (tw * tok_head_logits).sum(dim=1)  # (B, 2, 64)
+        joint_patch_evidence = pooled_head_logits.mean(dim=1)  # (B, 64)
+        match_conf = torch.sigmoid(joint_patch_evidence.amax(dim=1, keepdim=True) * 0.5)
+
+        if frozen_vision is not None:
+            attended_visual = frozen_vision["attended_visual"]
+            attended_x = frozen_vision["attended_x"]
+            attended_y = frozen_vision["attended_y"]
+            match_conf = frozen_vision["match_conf"]
 
         # 4. Multimodal + Embodied Proprioception Fusion (25 dims)
         lang_policy = torch.tanh(self.lang_policy_proj(lang_vec))
@@ -303,9 +340,13 @@ class SeqVLA(nn.Module):
             "attn_map": attn_map.squeeze(1),
             "head_attn_maps": head_attn,
             "token_attn_maps": token_attn_maps,
+            "tok_head_attn": tok_head_attn,
             "token_weights": tok_weights,
+            "tok_lang_contrib": tok_lang_contrib,
+            "attended_visual": attended_visual,
             "attended_xy": torch.cat([attended_x, attended_y], dim=-1),
             "match_confidence": match_conf.squeeze(-1),
+            "vision_1": v1,
             "fusion": fusion,
             "h1": h1,
             "h2": h2,

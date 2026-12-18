@@ -1,6 +1,6 @@
 # VLM & VLA in Robotics — Verified Technical Research Dossier
 
-> A deep, structured synthesis of 31 primary Vision-Language Model (VLM), Vision-Language-Action (VLA), and embodied robotics papers (2020–2026) powering the **Neural Observatory** learning website. Every citation, parameter count, frequency, and benchmark below was verified directly against primary arXiv publications.
+> A deep, structured synthesis of 33 primary Vision-Language Model (VLM), Vision-Language-Action (VLA), mechanistic interpretability, and embodied robotics references (2020–2026: 32 arXiv publications + Figure AI's Helix technical report) powering the **Neural Observatory** learning website. Every citation, parameter count, frequency, and benchmark below was verified directly against primary sources.
 
 ---
 
@@ -18,7 +18,7 @@ A **Vision-Language Model (VLM)** maps camera frames and natural-language tokens
      $$\mathcal{L}_{\text{SigLIP}} = -\frac{1}{|B|} \sum_{i,j} \log \sigma\!\left(y_{ij}\,(t\,\mathbf{x}_i \cdot \mathbf{y}_j + b)\right), \quad y_{ij} \in \{-1, +1\}$$
      decoupling batch size from cross-device communication and improving downstream transfer. **SigLIP 2** ([Tschannen et al., 2025, arXiv:2502.14786](https://arxiv.org/abs/2502.14786)) adds captioning, self-distillation, and masked prediction for stronger localization and dense spatial features.
 3. **Modality Connectors (`Vision → LLM`)**
-   - **Prefix MLP Projection (Dominant in Modern VLAs)**: **LLaVA** ([Liu et al., 2023, arXiv:2304.08485](https://arxiv.org/abs/2304.08485)) projects ViT patch tokens through a 2-layer MLP directly into the LLM's token stream and introduces visual instruction tuning. **PaliGemma** ([Beyer et al., 2024, arXiv:2407.07726](https://arxiv.org/abs/2407.07726)) combines `SigLIP-So400m` with `Gemma-2B` (3B total) specifically for downstream transfer to detection, segmentation, and robotics ($\pi_0$).
+   - **Prefix Linear / MLP Projection (Dominant in Modern VLAs)**: **LLaVA** ([Liu et al., 2023, arXiv:2304.08485](https://arxiv.org/abs/2304.08485)) introduced visual instruction tuning with a single linear projection matrix $W$, while **LLaVA-1.5** ([Liu et al., 2023, arXiv:2310.03744](https://arxiv.org/abs/2310.03744)) upgraded the connector to a 2-layer GELU MLP. **PaliGemma** ([Beyer et al., 2024, arXiv:2407.07726](https://arxiv.org/abs/2407.07726), §5.5) pairs `SigLIP-So400m` with `Gemma-2B` (3B total) via a single linear projection specifically for transfer to detection, segmentation, and robotics ($\pi_0$).
    - **Cross-Attention & Query Bottlenecks**: **Flamingo** ([Alayrac et al., 2022, arXiv:2204.14198](https://arxiv.org/abs/2204.14198)) bridges frozen encoders via a Perceiver Resampler + gated cross-attention layers for multi-image/video streams. **BLIP-2** ([Li et al., 2023, arXiv:2301.12597](https://arxiv.org/abs/2301.12597)) uses a **Q-Former** with learnable query vectors to compress hundreds of patches into a compact visual summary.
 
 ---
@@ -31,7 +31,7 @@ A **Vision-Language-Action (VLA)** model augments a pretrained VLM with **robot 
 
 1. **Uniform Quantile Tokenization** (*RT-1*, *RT-2*, *OpenVLA*)
    - Each continuous action dimension $a^{(d)}$ is discretized into $256$ bins. **OpenVLA** ([Kim et al., 2024, arXiv:2406.09246](https://arxiv.org/abs/2406.09246)) spans the **1st to 99th training quantiles** (ignoring outliers) and overwrites the 256 least-used Llama 2 tokens:
-     $$\text{bin}(a^{(d)}) = \text{clip}\!\left(\left\lfloor 255 \cdot \frac{a^{(d)} - q_{0.01}^{(d)}}{q_{0.99}^{(d)} - q_{0.01}^{(d)}} \right\rfloor,\; 0,\; 255\right)$$
+     $$\text{bin}(a^{(d)}) = \text{clip}\!\left(\left\lfloor 256 \cdot \frac{a^{(d)} - q_{0.01}^{(d)}}{q_{0.99}^{(d)} - q_{0.01}^{(d)}} \right\rfloor,\; 0,\; 255\right)$$
    - *Limitation*: Autoregressive decoding emits 7–8 tokens sequentially (1–3 Hz on 55B RT-2; ~6 Hz on 7B OpenVLA), and per-step binning destroys smooth correlation in 50 Hz dexterous data.
 
 2. **Frequency-Space Action Compression (FAST)**
@@ -39,10 +39,10 @@ A **Vision-Language-Action (VLA)** model augments a pretrained VLM with **robot 
    - `FAST+` (trained on 1M real trajectories) lets autoregressive VLAs match flow-matching dexterity while cutting training time by up to **$5\times$**.
 
 3. **Continuous Diffusion & Conditional Flow Matching** (*Diffusion Policy*, *Octo*, *RDT-1B*, *$\pi_0$*, *GR00T N1*, *SmolVLA*)
-   - Why regression fails: If demonstrations show going *left* or *right* around an obstacle, MSE loss predicts the **mean**—driving straight into the obstacle. **Diffusion Policy** ([Chi et al., 2023, arXiv:2303.04137](https://arxiv.org/abs/2303.04137)) solved this multimodal trap via conditional score denoising (**+46.9%** average gain across 12 benchmarks).
-   - **$\pi_0$** ([Black et al., 2024, arXiv:2410.24164](https://arxiv.org/abs/2410.24164)) attaches a **300M Flow-Matching Action Expert** to `PaliGemma-3B` (3.3B total). Given noisy action chunk $\mathbf{A}^\tau = \tau \mathbf{A} + (1 - \tau)\boldsymbol{\epsilon}$ with $\boldsymbol{\epsilon} \sim \mathcal{N}(0, I)$, the expert predicts the straight-line velocity field:
+   - Why regression fails: If demonstrations show going *left* or *right* around an obstacle, MSE loss predicts the **mean**—driving straight into the obstacle. **Diffusion Policy** ([Chi et al., 2023, arXiv:2303.04137](https://arxiv.org/abs/2303.04137)) solved this multimodal trap via conditional score denoising (**+46.9%** average gain across 15 tasks spanning 4 manipulation benchmarks).
+   - **$\pi_0$** ([Black et al., 2024, arXiv:2410.24164](https://arxiv.org/abs/2410.24164)) attaches a **300M Flow-Matching Action Expert** to `PaliGemma-3B` (3.3B total). Under the forward-Euler convention ($\tau: 0 \text{ [noise]} \to 1 \text{ [action]}$) with $\mathbf{A}^\tau = \tau \mathbf{A} + (1 - \tau)\boldsymbol{\epsilon}$ and $\boldsymbol{\epsilon} \sim \mathcal{N}(0, I)$, the expert predicts the straight-line velocity field:
      $$\mathcal{L}_{\text{FM}}(\theta) = \mathbb{E}_{\tau, \boldsymbol{\epsilon}}\!\left[\left\| v_\theta(\mathbf{A}^\tau, \tau \mid \mathbf{o}_t, \ell, \mathbf{q}_t) - (\mathbf{A} - \boldsymbol{\epsilon}) \right\|_2^2\right]$$
-     At inference, 10 Euler integration steps turn Gaussian noise into a smooth **50-step action chunk** at up to **50 Hz**.
+     *(Note: the original $\pi_0$ paper & `openpi` codebase use the equivalent opposite sign/time convention $u = \boldsymbol{\epsilon} - \mathbf{A}$ with shifted $\text{Beta}(1.5, 1)$ time sampling, integrating backward from noise to action.)* At inference, 10 Euler integration steps turn Gaussian noise into a smooth **50-step action chunk** at up to **50 Hz**.
 
 4. **Action Chunking, Parallel Decoding & Real-Time Chunking (RTC)**
    - **ACT / ALOHA** ([Zhao et al., 2023, arXiv:2304.13705](https://arxiv.org/abs/2304.13705)) predicts $k$ future actions per forward pass and applies exponential **temporal ensembling** ($w_i = \exp(-m \cdot i)$), eliminating compounding imitation error at 50 Hz.
@@ -93,8 +93,8 @@ A 7B VLM taking 160 ms per pass runs at ~6 Hz. On an arm moving at 0.6 m/s, 160 
 
 | Production VLA Concept | `SeqVLA` Equivalent in Live Lab (`backend/app/model.py`) |
 | :--- | :--- |
-| ViT / SigLIP Patch Encoder | 2-layer CNN (`3×32×32 → 16×8×8` = 64 spatial visual patches) |
-| Vision–Language Grounding | 2-head spatial cross-attention (`Q·Kᵀ/√8`) + per-word spatial attention maps |
+| ViT / SigLIP Patch Encoder | 2-layer CNN (`3×32×32` 2D synthetic tabletop frame → `16×8×8` = 64 spatial visual patches; displayed live in the Model-Eye inset) |
+| Vision–Language Grounding | Causal 2-head per-token spatial cross-attention (`Q·Kᵀ/√8`, Head 1 = Color, Head 2 = Shape) combined via Product-of-Experts intersection |
 | Embodied Proprioception | 5-dim arm state `[x, y, z, gripper, contact]` concatenated into a 25-dim fusion vector |
-| Policy / Action Expert | 2-layer ReLU MLP (`25 → 24 → 16`) with live `InterventionGate` causal knockout hooks |
-| Closed-Loop Control | Re-renders camera frame + updates arm IK every tick across `NAVIGATE → DESCEND → GRASP → LIFT → DONE` |
+| Policy / Action Expert | 2-layer LeakyReLU MLP (`25 → 24 → 16`) with live `InterventionGate` causal knockout hooks (mirroring real VLA activation steering, Häon et al., CoRL 2025, `arXiv:2509.00328`) |
+| Closed-Loop Control | Re-renders the 2D `32×32` tabletop input + updates pure-kinematic arm state every tick across `NAVIGATE → DESCEND → GRASP → LIFT → DONE` (visualized in a separate Three.js 3D Replay viewport) |

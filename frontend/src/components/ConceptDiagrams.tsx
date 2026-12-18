@@ -53,9 +53,9 @@ const VLM_STAGE_NOTES: Record<
       papers: ["clip", "siglip", "dinov2"],
     },
     connector: {
-      tag: "PREFIX CONNECTOR · 2-LAYER MLP",
-      text: "A compact MLP projects every visual patch vector straight into the LLM's word-embedding dimension as visual prefix tokens.",
-      papers: ["llava", "paligemma"],
+      tag: "PREFIX CONNECTOR · LINEAR / 2-LAYER MLP",
+      text: "Original LLaVA (1.0) and PaliGemma (§5.5) use a single linear projection matrix W; LLaVA-1.5 upgraded the connector to a 2-layer GELU MLP to project visual patch tokens into the LLM embedding space.",
+      papers: ["llava", "llava15", "paligemma"],
     },
     llm: {
       tag: "SHARED TRANSFORMER · GEMMA / LLAMA",
@@ -107,14 +107,14 @@ export function VlmBridgeDiagram({ onSelectPaper }: { onSelectPaper: CiteHandler
             className={mode === "prefix" ? "active" : ""}
             onClick={() => setMode("prefix")}
           >
-            Prefix MLP (LLaVA · PaliGemma)
+            Prefix Projection (Linear / MLP)
           </button>
           <button
             type="button"
             className={mode === "xattn" ? "active" : ""}
             onClick={() => setMode("xattn")}
           >
-            Cross-Attention (Flamingo · SeqVLA)
+            Cross-Attention (Flamingo · SeqVLA-inspired)
           </button>
         </div>
       </div>
@@ -137,7 +137,7 @@ export function VlmBridgeDiagram({ onSelectPaper }: { onSelectPaper: CiteHandler
           <text x="68" y="20" textAnchor="middle">01 · IMAGE</text>
           <text x="235" y="20" textAnchor="middle">02 · VISION ENCODER</text>
           <text x="425" y="20" textAnchor="middle">
-            {mode === "prefix" ? "03 · MLP PROJECTOR" : "03 · CROSS-ATTENTION"}
+            {mode === "prefix" ? "03 · LINEAR / MLP PROJ" : "03 · CROSS-ATTENTION"}
           </text>
           <text x="635" y="20" textAnchor="middle">04 · TRANSFORMER</text>
         </g>
@@ -230,7 +230,7 @@ export function VlmBridgeDiagram({ onSelectPaper }: { onSelectPaper: CiteHandler
           {mode === "prefix" ? (
             <>
               <text x="425" y="72" textAnchor="middle" className="bp-title">
-                MLP Projector
+                Linear / MLP Proj
               </text>
               <text x="425" y="90" textAnchor="middle" className="bp-sub">
                 Maps patch dim → LLM dim
@@ -300,7 +300,7 @@ export function VlmBridgeDiagram({ onSelectPaper }: { onSelectPaper: CiteHandler
             strokeWidth={isSel("llm") ? 1.8 : 1}
           />
           <text x="641" y="62" textAnchor="middle" className="bp-title">
-            {mode === "prefix" ? "LLM Backbone" : "Gated LLM / Policy"}
+            {mode === "prefix" ? "LLM Backbone" : "Gated LLM / Compact MLP"}
           </text>
           <text x="641" y="78" textAnchor="middle" className="bp-sub">
             {mode === "prefix" ? "Unified visual + text stream" : "Attended visual summary"}
@@ -362,12 +362,12 @@ const ACTION_SPECS: Record<
   }
 > = {
   discrete: {
-    title: "256-Bin Action Tokens",
-    rate: "1–6 Hz (FAST: 5× faster train)",
+    title: "Discrete Action Tokens (256-Bin & FAST)",
+    rate: "1–6 Hz (FAST: 1,024-tok DCT+BPE, 5× train)",
     summary:
-      "Each motor axis (Δx, Δy, Δz, rot, gripper) is quantized into 256 discrete vocabulary tokens predicted autoregressively like words.",
+      "RT-2 and OpenVLA quantize each motor axis into 256 discrete tokens predicted autoregressively; FAST instead compresses whole action chunks via DCT + 1,024-token BPE.",
     tradeoff:
-      "Reuses standard LLM loss cleanly, but naive per-step binning stutters at high frequency unless compressed with DCT+BPE (FAST).",
+      "Reuses standard next-token loss cleanly, but per-step 256-bin quantization stutters on 50 Hz trajectories without frequency-space compression (FAST).",
     papers: ["rt2", "openvla", "fast"],
   },
   flow: {
@@ -381,11 +381,11 @@ const ACTION_SPECS: Record<
   },
   chunk: {
     title: "Action Chunking + Real-Time Inpainting",
-    rate: "16–50 future steps / call (26× throughput)",
+    rate: "K = 8 (OFT 26×) to 50 steps/call",
     summary:
-      "Instead of predicting one brittle step at a time, the VLA predicts an entire short trajectory horizon and blends chunks asynchronously (RTC).",
+      "Instead of predicting one brittle step at a time, the VLA predicts an entire short trajectory horizon (K=8 in OpenVLA-OFT LIBERO; 50–100 in π₀/ACT) and blends chunks asynchronously (RTC).",
     tradeoff:
-      "Eliminates compounding drift and pauses between VLM calls—lifting OpenVLA success from 76.5% to 97.1% in OpenVLA-OFT.",
+      "Eliminates compounding drift and pauses between VLM calls—lifting OpenVLA LIBERO success from 76.5% to 97.1% at 26× throughput.",
     papers: ["act", "openvla_oft", "rtc"],
   },
 };
@@ -509,7 +509,7 @@ export function VlaActionDecoderDiagram({ onSelectPaper }: { onSelectPaper: Cite
               [Δx, Δy, Δz, roll, pitch, yaw, grip]
             </text>
             <text x="515" y="164" textAnchor="middle" className="bp-mono-warm">
-              RT-2 · OpenVLA · FAST (DCT+BPE)
+              RT-2 · OpenVLA (256-bin) · FAST (1024 BPE)
             </text>
           </g>
         )}
@@ -749,7 +749,7 @@ type BottleneckSpec = {
 const BOTTLENECKS: Record<BottleneckId, BottleneckSpec> = {
   pipeline: {
     tab: "Brittle Pipeline",
-    classicSteps: ["RGB-D → 6D CAD Pose", "RRT Motion Planner", "Open-Loop PID"],
+    classicSteps: ["RGB-D → 6D CAD Pose", "RRT Motion Planner", "Open-Loop Pose Plan + Joint PID"],
     classicFail: "2cm pose error or crumpled cloth crashes entire chain",
     vlaSteps: ["Raw RGB + Language", "Unified VLM Backbone", "Closed-Loop Flow Policy"],
     vlaWin: "No CAD mesh needed; reacts continuously every tick",

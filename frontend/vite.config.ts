@@ -7,10 +7,30 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          "vendor-react": ["react", "react-dom"],
-          "vendor-three": ["three", "@react-three/fiber", "@react-three/drei"],
-          "vendor-echarts": ["echarts/core", "echarts/charts", "echarts/components", "echarts/renderers"],
+        manualChunks(id) {
+          if (id.includes("vite/preload-helper") || id.includes("commonjsHelpers")) {
+            return "vendor-react";
+          }
+          if (!id.includes("node_modules")) return undefined;
+          if (
+            id.includes("/react/") ||
+            id.includes("/react-dom/") ||
+            id.includes("/scheduler/")
+          ) {
+            return "vendor-react";
+          }
+          if (
+            id.includes("/three/") ||
+            id.includes("/@react-three/") ||
+            id.includes("/three-stdlib/") ||
+            id.includes("/troika-")
+          ) {
+            return "vendor-three";
+          }
+          if (id.includes("/echarts/") || id.includes("/zrender/")) {
+            return "vendor-echarts";
+          }
+          return undefined;
         },
       },
     },

@@ -2302,3 +2302,1101 @@ code,
     padding: 20px 18px;
   }
 }
+
+
+/* ============================================================================
+ * Interactive Micro-Labs, Progress Stepper, Inline Glossary & Guided Lab Tour
+ * ========================================================================== */
+
+/* Chapter Progress Rail & Compact Mobile Stepper */
+.rail-progress-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rail-pct {
+  font-size: 10.5px;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.rail-progress-track {
+  margin-top: 9px;
+  height: 3px;
+  background: var(--rule);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.rail-progress-track i {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+  transition: width 0.25s ease;
+}
+
+.chap-badge {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font: 10px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  color: var(--ink-3);
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+  margin-top: 1px;
+}
+
+.chap-badge.active {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: #FFFFFF;
+}
+
+.chap-badge.done {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #FFFFFF;
+}
+
+.chapter-head-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.complete-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  background: #EDF7F5;
+  border: 1px solid #A8CFC7;
+  color: var(--teal);
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.mobile-stepper {
+  display: none;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.mobile-stepper-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobile-step-count {
+  font-size: 11px;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.mobile-stepper-bars {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.mobile-seg {
+  height: 5px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--rule);
+  cursor: pointer;
+  padding: 0;
+}
+
+.mobile-seg.done {
+  background: var(--teal);
+}
+
+.mobile-seg.active {
+  background: var(--vermilion);
+}
+
+/* Inline Dotted Glossary Popover */
+.glossary-wrap {
+  position: relative;
+  display: inline;
+}
+
+.glossary-trigger {
+  border: 0;
+  background: transparent;
+  padding: 0 1px;
+  font: inherit;
+  color: inherit;
+  border-bottom: 1.5px dotted var(--prussian);
+  cursor: pointer;
+  transition: color 0.12s, background 0.12s;
+}
+
+.glossary-trigger:hover,
+.glossary-trigger.open {
+  color: var(--prussian);
+  background: #EFF4F9;
+}
+
+.glossary-popover {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  width: min(300px, 84vw);
+  padding: 11px 13px;
+  background: var(--surface);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  box-shadow: 0 10px 26px rgba(20, 20, 19, 0.15);
+  z-index: 60;
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.glossary-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.glossary-close {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 2px;
+  display: grid;
+  place-items: center;
+}
+
+.glossary-popover strong {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.glossary-pop-body {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.glossary-pop-formula {
+  margin-top: 2px;
+  padding: 5px 7px;
+  border-radius: 2px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  font-size: 10.5px;
+  color: var(--prussian);
+}
+
+/* Interactive Micro-Lab Cards & Drafting-Grid Surface */
+.microlab-card {
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  overflow: visible;
+}
+
+.microlab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 3px 3px 0 0;
+  background: var(--paper);
+}
+
+.microlab-head h4 {
+  margin: 0;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.microlab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.drafting-surface {
+  padding: 14px 16px 16px;
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to right, rgba(226, 223, 215, 0.36) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(226, 223, 215, 0.36) 1px, transparent 1px);
+  background-size: 20px 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.xattn-top-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mono-label {
+  font: 10px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+}
+
+.xattn-readout {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  background: #FCF1ED;
+  border: 1px solid #EBC6B9;
+  color: var(--ink);
+}
+
+.xattn-readout strong {
+  color: var(--vermilion);
+}
+
+.microlab-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.draft-hdr {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  fill: var(--ink-3);
+}
+
+.ml-tok-word {
+  font: 13px 'IBM Plex Sans', sans-serif;
+  font-weight: 600;
+}
+
+.ml-tok-wt {
+  font: 10.5px 'IBM Plex Mono', monospace;
+}
+
+.ml-obj-tag {
+  font: 8.5px 'IBM Plex Mono', monospace;
+  font-weight: 700;
+}
+
+.qkv-triad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.qkv-card {
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+
+.qkv-card p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* Scale Shock Visual Panel */
+.scale-shock-panel {
+  padding: 18px 18px 20px;
+  background: #FFFFFF;
+}
+
+.scale-compare {
+  display: grid;
+  grid-template-columns: 165px 86px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.scale-mini {
+  padding: 14px 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.scale-grid-tiny {
+  width: 44px;
+  height: 44px;
+  border-radius: 2px;
+  border: 1px solid var(--prussian);
+  background:
+    repeating-linear-gradient(to right, rgba(40, 89, 138, 0.25) 0 1px, transparent 1px 5.5px),
+    repeating-linear-gradient(to bottom, rgba(40, 89, 138, 0.25) 0 1px, transparent 1px 5.5px),
+    #EFF4F9;
+}
+
+.scale-mini strong {
+  font-size: 15px;
+}
+
+.scale-mini small {
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.scale-arrow {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--vermilion);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.scale-giant {
+  display: grid;
+  gap: 8px;
+}
+
+.scale-block-huge {
+  padding: 18px 16px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #FCF1ED 0%, #F8DFD6 100%);
+  border: 1.5px solid var(--vermilion);
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.scale-block-huge strong {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.scale-block-huge span {
+  font: 10px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--vermilion);
+}
+
+.scale-giant p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* Sliders, KPIs & Overshoot Ruler */
+.lab-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.slider-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.slider-inline label,
+.slider-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+.slider-inline input[type="range"],
+.slider-box input[type="range"] {
+  width: 110px;
+  accent-color: var(--vermilion);
+  cursor: pointer;
+}
+
+.slider-inline code,
+.slider-box code {
+  font-size: 11px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.chunk-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.kpi-chip {
+  padding: 9px 12px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  display: grid;
+  gap: 3px;
+}
+
+.kpi-chip span {
+  font: 9.5px 'IBM Plex Mono', monospace;
+  color: var(--ink-3);
+  letter-spacing: 0.06em;
+}
+
+.kpi-chip strong {
+  font: 17px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+}
+
+.kpi-chip strong.good,
+.overshoot-head strong.good {
+  color: var(--teal);
+}
+
+.kpi-chip strong.warn {
+  color: var(--ochre);
+}
+
+.kpi-chip strong.bad,
+.overshoot-head strong.bad {
+  color: var(--crimson);
+}
+
+.overshoot-box {
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  display: grid;
+  gap: 8px;
+}
+
+.overshoot-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.ruler-track {
+  position: relative;
+  height: 28px;
+  background: #FFFFFF;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.cup-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(26, 107, 92, 0.09);
+  border-right: 1.5px dashed var(--teal);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.cup-zone span {
+  position: absolute;
+  left: calc(100% + 7px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.9);
+  font: 9.5px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  color: var(--teal);
+  white-space: nowrap;
+}
+
+.blind-bar {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  border-radius: 0 2px 2px 0;
+  transition: width 0.2s ease;
+}
+
+.blind-bar.good {
+  background: rgba(26, 107, 92, 0.58);
+}
+
+.blind-bar.bad {
+  background: rgba(184, 51, 61, 0.72);
+}
+
+.ruler-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: var(--ink-3);
+}
+
+.stacked-latency {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #FFFFFF;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+
+.stack-row {
+  display: grid;
+  grid-template-columns: 168px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.stack-lbl {
+  color: var(--ink-2);
+}
+
+.stack-bar {
+  height: 14px;
+  background: var(--surface-subtle);
+  border-radius: 2px;
+  display: flex;
+  overflow: hidden;
+  gap: 1px;
+}
+
+.stack-bar i {
+  display: block;
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.stack-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.stack-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stack-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+}
+
+.assumptions-toggle {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  font: 10.5px 'IBM Plex Mono', monospace;
+  color: var(--prussian);
+  cursor: pointer;
+  padding: 0;
+}
+
+.assumptions-note {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* Crisp Single-Line Takeaway Footer */
+.microlab-takeaway {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-top: 1px solid #C5DDD8;
+  border-radius: 0 0 3px 3px;
+  background: #F2F9F7;
+  color: var(--teal);
+  font: 10px 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+}
+
+/* Guided Lab Tour & Counterfactual Delta Strip */
+.guided-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-left: 3px solid var(--vermilion);
+  border-radius: 3px;
+}
+
+.guided-copy {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 360px;
+}
+
+.guided-copy p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.guided-copy strong {
+  color: var(--ink);
+}
+
+.guided-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.guided-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.g-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: var(--rule-strong);
+  cursor: pointer;
+}
+
+.g-dot.done {
+  background: var(--teal);
+}
+
+.g-dot.active {
+  width: 20px;
+  border-radius: 99px;
+  background: var(--vermilion);
+}
+
+.guided-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.studio-pane.guided-focus {
+  border-color: var(--vermilion);
+  box-shadow: 0 0 0 1px rgba(200, 75, 36, 0.25);
+}
+
+.workbench-collapsed-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px dashed var(--rule-strong);
+  border-radius: 3px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.int-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.delta-compare {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 2px;
+  background: #FFFFFF;
+  border: 1px solid #E5B4B8;
+  font-size: 11px;
+}
+
+.delta-base {
+  color: var(--teal);
+}
+
+.delta-arrow {
+  color: var(--ink-3);
+}
+
+.delta-now {
+  color: var(--crimson);
+}
+
+.hud-hint.ghost-key {
+  color: var(--teal);
+  background: rgba(242, 249, 247, 0.92);
+  border-color: #A8CFC7;
+}
+
+@media (max-width: 960px) {
+  .mobile-stepper {
+    display: grid;
+  }
+
+  .learn-rail {
+    display: none;
+  }
+
+  .qkv-triad,
+  .scale-compare,
+  .chunk-kpi-row {
+    grid-template-columns: 1fr;
+  }
+
+  .stack-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
+
+/* ============================================================================
+ * Council Audit Upgrades: Accessibility, Provenance Badges, Model-Eye, Atlas
+ * ========================================================================== */
+
+/* WCAG Keyboard Focus-Visible Ring */
+:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
+}
+
+.svg-clickable:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
+}
+
+/* Glossary right-edge viewport collision flip */
+.glossary-popover.align-right {
+  left: auto;
+  right: 0;
+}
+
+/* Outcome stamp for WRONG_TARGET (crimson alert) */
+.outcome-wrong_target {
+  background: #FCEBED;
+  color: var(--crimson);
+  border-color: #E3A9AE;
+}
+
+/* Provenance badges on every Micro-Lab header */
+.provenance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+}
+
+.provenance-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.provenance-badge.live {
+  background: #E8F5F1;
+  color: var(--teal);
+  border: 1px solid #9ECAC0;
+}
+
+.provenance-badge.model {
+  background: #FBF4E6;
+  color: #8A5608;
+  border: 1px solid #DFC58F;
+}
+
+.xattn-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool-btn.compact {
+  padding: 3px 7px;
+  font-size: 10.5px;
+}
+
+/* Paper Venue Badges in Reading Room */
+.paper-venue {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1.5px 5px;
+  border-radius: 2px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.paper-venue.venue-peer-reviewed {
+  background: #E8F5F1;
+  color: var(--teal);
+  border: 1px solid #A8CFC7;
+}
+
+.paper-venue.venue-arxiv-preprint {
+  background: #EFF4F9;
+  color: #28598A;
+  border: 1px solid #B7CCE0;
+}
+
+.paper-venue.venue-tech-blog {
+  background: #FBF4E6;
+  color: #8A5608;
+  border: 1px solid #DFC58F;
+}
+
+/* Model-Eye 32x32 Truth View PiP Inset */
+.model-eye-pip {
+  position: absolute;
+  right: 10px;
+  top: 40px;
+  z-index: 6;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  padding: 6px;
+  box-shadow: 0 4px 14px rgba(20, 20, 19, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  backdrop-filter: blur(4px);
+}
+
+.model-eye-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 8.5px;
+  color: var(--ink-2);
+  letter-spacing: 0.04em;
+}
+
+.delta-chip {
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 8.5px;
+  font-weight: 600;
+}
+
+.delta-chip.static {
+  background: #F2EFE8;
+  color: var(--ink-2);
+}
+
+.delta-chip.shifted {
+  background: #E8F5F1;
+  color: var(--teal);
+}
+
+.model-eye-foot {
+  font-size: 8.5px;
+  color: var(--ink-3);
+  text-align: center;
+  max-width: 118px;
+  line-height: 1.25;
+}
+
+.hud-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-btn.active {
+  background: #141413;
+  color: #FFFFFF;
+  border-color: #141413;
+}
+
+.model-eye-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* AttributionCircuit schematic bus label */
+.draft-bus-label {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 8.5px;
+  fill: #28598A;
+  font-weight: 600;
+}
+
+/* Probe correlation + causal profile pills in DetailDrawer */
+.probe-meta-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.probe-pill {
+  padding: 7px 9px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.probe-pill code {
+  font-size: 11px;
+  color: var(--ink);
+}
+
+/* Live Causal Atlas split in SequenceWorkbench */
+.atlas-split {
+  display: grid;
+  grid-template-columns: 1fr 252px;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.atlas-chart {
+  min-width: 0;
+}
+
+.atlas-list {
+  max-height: 278px;
+  overflow-y: auto;
+}
+
+/* Dual-system S2 semantic lag ghost bar in LatencyBudgetLab */
+.blind-bar.s2-ghost {
+  background: rgba(200, 75, 36, 0.22);
+  border-right: 2px dashed var(--vermilion);
+}
+
+/* Failure-Mode Gallery & Perturbation bar in Live Lab */
+.failure-gallery-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.runtime-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+  background: #F4F2EC;
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
+}
+
+.lazy-pane-fallback {
+  height: 100%;
+  min-height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  background: var(--surface);
+}
+
+@media (max-width: 960px) {
+  .atlas-split,
+  .probe-meta-strip {
+    grid-template-columns: 1fr;
+  }
+}

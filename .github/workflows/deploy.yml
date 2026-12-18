@@ -1,7 +1,9 @@
-name: Deploy Neural Observatory to GitHub Pages
+name: Verify and Deploy Neural Observatory
 
 on:
   push:
+    branches: ["main"]
+  pull_request:
     branches: ["main"]
   workflow_dispatch:
 
@@ -11,11 +13,60 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "pages-${{ github.ref }}"
   cancel-in-progress: true
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install backend dependencies (CPU PyTorch)
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r requirements-dev.txt
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run backend pytest & bundle freshness suite
+        working-directory: backend
+        env:
+          OBS_DEVICE: cpu
+        run: pytest tests -v
+
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: npx tsc --noEmit
+
+      - name: Run 42-scenario PyTorch <-> Node 22 parity suite
+        env:
+          OBS_DEVICE: cpu
+        run: python scripts/verify_parity.py
+
   build:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -38,12 +89,26 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Verify code-splitting (no eager Three.js/ECharts preload)
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          html = Path("frontend/dist/index.html").read_text()
+          assert "vendor-three" not in html, "vendor-three must not be eagerly preloaded in index.html"
+          assert "vendor-echarts" not in html, "vendor-echarts must not be eagerly preloaded in index.html"
+          react_chunks = list(Path("frontend/dist/assets").glob("vendor-react-*.js"))
+          assert react_chunks and react_chunks[0].stat().st_size > 100_000, "vendor-react chunk missing or empty"
+          print("Bundle verification passed:", react_chunks[0].name, react_chunks[0].stat().st_size, "bytes")
+          EOF
+
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: frontend/dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

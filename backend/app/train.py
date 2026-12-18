@@ -13,8 +13,10 @@ from .model import (
     COLOR_NAMES,
     GRID_SIZE,
     IMAGE_SIZE,
+    MAX_TOKENS,
     PHASE_NAMES,
     SHAPE_NAMES,
+    TOKEN_TO_ID,
     WEIGHTS_PATH,
     SeqVLA,
     tokenize_prompt,
@@ -41,20 +43,63 @@ ACTION_TEMPLATES_SHAPE_ONLY = {
     "PUSH": ["push the {shape}", "slide the {shape}"],
 }
 
+UNK_NEGATIVE_PROMPTS = [
+    "pick up the purple triangle",
+    "grab the orange sphere",
+    "push the cyan pyramid",
+    "pick magenta cone",
+    "xyzzy quux",
+    "grab silver cylinder",
+    "push brown bottle",
+    "pick up the white spoon",
+    "lift the pink star",
+    "move the violet hexagon",
+]
+
 GRIPPER_BY_SHAPE = {"cup": 0.22, "block": 0.36, "bowl": 0.54}
 GRASP_Z_BY_SHAPE = {"cup": 0.22, "block": 0.20, "bowl": 0.24}
+
+COLOR_TOKEN_IDS = {TOKEN_TO_ID[c]: c for c in COLOR_NAMES}
+SHAPE_TOKEN_IDS = {TOKEN_TO_ID[s]: s for s in SHAPE_NAMES}
+VERB_TOKEN_IDS = {TOKEN_TO_ID["pick"], TOKEN_TO_ID["push"], TOKEN_TO_ID["hold"]}
 
 
 def _clip(v: float, lo: float = -1.0, hi: float = 1.0) -> float:
     return max(lo, min(hi, v))
 
 
-def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Tensor, ...]:
+def _obj_vis_cell(obj: SceneObject) -> int:
+    vis_y = _clip(obj.y - obj.z_lift * (3.8 / IMAGE_SIZE), 0.06, 0.94)
+    gx = max(0, min(GRID_SIZE - 1, int(obj.x * GRID_SIZE)))
+    gy = max(0, min(GRID_SIZE - 1, int(vis_y * GRID_SIZE)))
+    return gy * GRID_SIZE + gx
+
+
+def _build_cell_distribution(objs: list[SceneObject]) -> np.ndarray:
+    """Builds a normalized spatial target distribution over 8x8 cells for a list of matching objects."""
+    dist = np.zeros((GRID_SIZE * GRID_SIZE,), dtype=np.float32)
+    if not objs:
+        dist[:] = 1.0 / (GRID_SIZE * GRID_SIZE)
+        return dist
+    for o in objs:
+        dist[_obj_vis_cell(o)] += 1.0
+    total = float(dist.sum())
+    if total > 0:
+        dist /= total
+    else:
+        dist[:] = 1.0 / (GRID_SIZE * GRID_SIZE)
+    return dist
+
+
+def generate_dataset(num_samples: int = 22000, seed: int = 7) -> tuple[torch.Tensor, ...]:
     rng = random.Random(seed)
     np_rng = np.random.default_rng(seed)
 
+    n_cells = GRID_SIZE * GRID_SIZE
+    uniform_dist = np.full((n_cells,), 1.0 / n_cells, dtype=np.float32)
+
     images = np.zeros((num_samples, 3, IMAGE_SIZE, IMAGE_SIZE), dtype=np.float32)
-    tokens = np.zeros((num_samples, 8), dtype=np.int64)
+    tokens = np.zeros((num_samples, MAX_TOKENS), dtype=np.int64)
     arm_states = np.zeros((num_samples, 5), dtype=np.float32)
     action_labels = np.zeros((num_samples,), dtype=np.int64)
     phase_labels = np.zeros((num_samples,), dtype=np.int64)
@@ -64,18 +109,25 @@ def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Ten
     gripper_targets = np.zeros((num_samples, 1), dtype=np.float32)
     present_masks = np.zeros((num_samples,), dtype=np.float32)
 
+    # Head-specific & token-specific spatial distributions for true Color (Head 0) vs Shape (Head 1) grounding
+    head0_targets = np.zeros((num_samples, n_cells), dtype=np.float32)
+    head1_targets = np.zeros((num_samples, n_cells), dtype=np.float32)
+    head_sup_masks = np.zeros((num_samples, 2), dtype=np.float32)
+    tok_attn_targets = np.zeros((num_samples, MAX_TOKENS, 2, n_cells), dtype=np.float32)
+    tok_attn_masks = np.zeros((num_samples, MAX_TOKENS, 2), dtype=np.float32)
+
     for i in range(num_samples):
-        n_objs = rng.choices([1, 2, 3], weights=[0.24, 0.46, 0.30])[0]
+        n_objs = rng.choices([1, 2, 3], weights=[0.20, 0.45, 0.35])[0]
         placed: list[SceneObject] = []
         used_pairs: set[tuple[str, str]] = set()
         hard_mode = rng.random()
 
         for idx_obj in range(n_objs):
             for _attempt in range(30):
-                if idx_obj == 1 and placed and hard_mode < 0.35:
+                if idx_obj == 1 and placed and hard_mode < 0.38:
                     color = placed[0].color
                     shape = rng.choice([s for s in SHAPE_NAMES if s != placed[0].shape])
-                elif idx_obj == 1 and placed and hard_mode < 0.65:
+                elif idx_obj == 1 and placed and hard_mode < 0.72:
                     shape = placed[0].shape
                     color = rng.choice([c for c in COLOR_NAMES if c != placed[0].color])
                 else:
@@ -83,10 +135,10 @@ def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Ten
                     shape = rng.choice(SHAPE_NAMES)
                 if (color, shape) in used_pairs:
                     continue
-                x = rng.uniform(0.18, 0.82)
+                x = rng.uniform(0.16, 0.84)
                 y = rng.uniform(0.28, 0.78)
                 scale = rng.uniform(0.130, 0.160)
-                if all(math.hypot(x - o.x, y - o.y) >= 0.26 for o in placed):
+                if all(math.hypot(x - o.x, y - o.y) >= 0.25 for o in placed):
                     used_pairs.add((color, shape))
                     placed.append(SceneObject(color=color, shape=shape, x=x, y=y, scale=scale))
                     break
@@ -95,32 +147,61 @@ def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Ten
             placed.append(SceneObject("red", "cup", 0.5, 0.55, 0.145))
 
         mode_roll = rng.random()
-        if mode_roll < 0.06:
+        prompt_color: str | None = None
+        prompt_shape: str | None = None
+
+        if mode_roll < 0.05:
+            # Explicit HOLD prompt
             action_name = "HOLD"
             prompt = rng.choice(ACTION_TEMPLATES_FULL["HOLD"])
             target = placed[0]
             present = 0.0
-        elif mode_roll < 0.13:
-            missing_choices = [(c, s) for c in COLOR_NAMES for s in SHAPE_NAMES if (c, s) not in used_pairs]
-            if missing_choices:
-                mc, ms = rng.choice(missing_choices)
+        elif mode_roll < 0.11:
+            # Out-of-vocabulary (<unk>) prompt -> safe HOLD
+            action_name = "HOLD"
+            prompt = rng.choice(UNK_NEGATIVE_PROMPTS)
+            target = placed[0]
+            present = 0.0
+        elif mode_roll < 0.22:
+            # Hard negative: prefer same-color/wrong-shape or same-shape/wrong-color missing targets!
+            anchor = rng.choice(placed)
+            same_color_missing = [(anchor.color, s) for s in SHAPE_NAMES if (anchor.color, s) not in used_pairs]
+            same_shape_missing = [(c, anchor.shape) for c in COLOR_NAMES if (c, anchor.shape) not in used_pairs]
+            all_missing = [(c, s) for c in COLOR_NAMES for s in SHAPE_NAMES if (c, s) not in used_pairs]
+
+            neg_roll = rng.random()
+            if neg_roll < 0.45 and same_color_missing:
+                mc, ms = rng.choice(same_color_missing)
+            elif neg_roll < 0.80 and same_shape_missing:
+                mc, ms = rng.choice(same_shape_missing)
+            elif all_missing:
+                mc, ms = rng.choice(all_missing)
+            else:
+                mc, ms = None, None
+
+            if mc is not None and ms is not None:
                 action_name = "HOLD"
-                prompt = rng.choice(ACTION_TEMPLATES_FULL["PICK"]).format(color=mc, shape=ms)
+                verb_tpl = rng.choices(["PICK", "PUSH"], weights=[0.75, 0.25])[0]
+                prompt = rng.choice(ACTION_TEMPLATES_FULL[verb_tpl]).format(color=mc, shape=ms)
+                prompt_color, prompt_shape = mc, ms
                 target = placed[0]
                 present = 0.0
             else:
                 target = rng.choice(placed)
-                action_name = rng.choices(["PICK", "PUSH"], weights=[0.74, 0.26])[0]
+                action_name = rng.choices(["PICK", "PUSH"], weights=[0.70, 0.30])[0]
                 prompt = rng.choice(ACTION_TEMPLATES_FULL[action_name]).format(color=target.color, shape=target.shape)
+                prompt_color, prompt_shape = target.color, target.shape
                 present = 1.0
         else:
             target = rng.choice(placed)
-            action_name = rng.choices(["PICK", "PUSH"], weights=[0.74, 0.26])[0]
+            action_name = rng.choices(["PICK", "PUSH"], weights=[0.68, 0.32])[0]
             same_shape_count = sum(1 for o in placed if o.shape == target.shape)
-            if same_shape_count == 1 and rng.random() < 0.24:
+            if same_shape_count == 1 and rng.random() < 0.20:
                 prompt = rng.choice(ACTION_TEMPLATES_SHAPE_ONLY[action_name]).format(shape=target.shape)
+                prompt_color, prompt_shape = None, target.shape
             else:
                 prompt = rng.choice(ACTION_TEMPLATES_FULL[action_name]).format(color=target.color, shape=target.shape)
+                prompt_color, prompt_shape = target.color, target.shape
             present = 1.0
 
         # Sample closed-loop arm state and compute expert phase + motor delta
@@ -145,7 +226,6 @@ def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Ten
                 else:
                     ax = rng.uniform(0.12, 0.88)
                     ay = rng.uniform(0.20, 0.88)
-                # Ensure clearly non-aligned for NAVIGATE
                 if math.hypot(target.x - ax, target.y - ay) < 0.075:
                     ang = rng.uniform(0.0, 2 * math.pi)
                     dist = rng.uniform(0.10, 0.35)
@@ -207,9 +287,13 @@ def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Ten
                 dx, dy, dz = 0.0, 0.0, 0.0
                 tg = target_grip
                 tz = grasp_z
-        else:  # PUSH (consistent +X slide across the desk — zero boundary oscillation!)
-            push_dir = 1.0
-            align_x = _clip(target.x - 0.03, 0.10, 0.86)
+        else:
+            # Unimodal bidirectional PUSH with embodied gripper-posture memory (0 mode averaging, 0 attractors!):
+            # - Objects at x <= 0.66 approach with tight pinch (grip=0.18) -> push +X cleanly past x=0.66.
+            # - Objects at x > 0.66 approach with wider closed paddle (grip=0.38) -> push -X away from wall.
+            init_push_dir = 1.0 if target.x <= 0.52 else -1.0
+            init_push_grip = 0.16 if init_push_dir > 0 else 0.44
+            align_x = _clip(target.x - init_push_dir * 0.03, 0.10, 0.90)
             align_y = target.y
             stage = rng.choices(["NAVIGATE", "DESCEND", "PUSH_SLIDE", "LIFT", "DONE"], weights=[0.28, 0.20, 0.27, 0.14, 0.11])[0]
             if stage == "NAVIGATE":
@@ -221,37 +305,48 @@ def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Ten
                     ax = _clip(align_x + math.cos(ang) * dist, 0.10, 0.90)
                     ay = _clip(align_y + math.sin(ang) * dist, 0.18, 0.90)
                 az = rng.uniform(0.54, 0.84)
-                ag = rng.uniform(0.22, 0.92)
+                ag = rng.uniform(0.14, 0.92)
                 ac = 0.0
                 phase_name = "NAVIGATE"
                 dx = _clip((align_x - ax) / 0.14)
                 dy = _clip((align_y - ay) / 0.14)
                 dz = _clip((0.74 - az) / 0.16)
-                tg = 0.28
+                tg = init_push_grip
                 tz = 0.20
             elif stage == "DESCEND":
-                ax = _clip(align_x + rng.uniform(-0.055, 0.055), 0.10, 0.90)
-                ay = _clip(align_y + rng.uniform(-0.05, 0.05), 0.18, 0.90)
+                ax = _clip(align_x + rng.uniform(-0.045, 0.045), 0.10, 0.90)
+                ay = _clip(align_y + rng.uniform(-0.045, 0.045), 0.18, 0.90)
                 az = rng.uniform(0.28, 0.82)
-                ag = rng.uniform(0.20, 0.85)
+                ag = rng.uniform(0.12, 0.26) if init_push_dir > 0 else rng.uniform(0.34, 0.56)
                 ac = 0.0
                 phase_name = "DESCEND"
                 dx = _clip((align_x - ax) / 0.14)
                 dy = _clip((align_y - ay) / 0.14)
                 dz = _clip((0.20 - az) / 0.14, -1.0, -0.45)
-                tg = 0.26
+                tg = init_push_grip
                 tz = 0.20
             elif stage == "PUSH_SLIDE":
-                ax = _clip(target.x + rng.uniform(-0.085, 0.055), 0.10, 0.90)
+                if target.x > 0.72:
+                    slide_dir = -1.0
+                elif target.x < 0.28:
+                    slide_dir = 1.0
+                else:
+                    slide_dir = rng.choice([1.0, -1.0])
+                if slide_dir > 0:
+                    ax = _clip(target.x + rng.uniform(-0.085, 0.055), 0.10, 0.90)
+                    ag = rng.uniform(0.12, 0.26)
+                    tg = 0.16
+                else:
+                    ax = _clip(target.x + rng.uniform(-0.055, 0.085), 0.10, 0.90)
+                    ag = rng.uniform(0.34, 0.52)
+                    tg = 0.44
                 ay = _clip(align_y + rng.uniform(-0.05, 0.05), 0.18, 0.90)
                 az = rng.uniform(0.16, 0.28)
-                ag = rng.uniform(0.18, 0.45)
                 ac = 0.0
                 phase_name = "PUSH_SLIDE"
-                dx = push_dir * 0.95
+                dx = slide_dir * 0.95
                 dy = _clip((align_y - ay) / 0.14)
                 dz = 0.0
-                tg = 0.26
                 tz = 0.20
             elif stage == "LIFT":
                 ax = _clip(target.x + rng.uniform(-0.08, 0.08), 0.10, 0.90)
@@ -289,9 +384,53 @@ def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Ten
             pose_targets[i] = [target.x, target.y, tz]
             vis_y = _clip(target.y - target.z_lift * (3.8 / IMAGE_SIZE), 0.06, 0.94)
             vis_xy_targets[i] = [target.x, vis_y]
+
+            # Head 0 specializes in Color grounding; Head 1 specializes in Shape grounding
+            if prompt_color is not None:
+                color_objs = [o for o in placed if o.color == prompt_color]
+                head0_targets[i] = _build_cell_distribution(color_objs)
+                head_sup_masks[i, 0] = 1.0
+            else:
+                # Shape-only prompt: Head 0 stays uniform (no color constraint)
+                head0_targets[i] = uniform_dist
+                head_sup_masks[i, 0] = 0.5
+
+            if prompt_shape is not None:
+                shape_objs = [o for o in placed if o.shape == prompt_shape]
+                head1_targets[i] = _build_cell_distribution(shape_objs)
+                head_sup_masks[i, 1] = 1.0
         else:
             pose_targets[i] = [0.5, 0.5, 0.78]
             vis_xy_targets[i] = [0.5, 0.5]
+
+        # Per-token spatial grounding supervision (teaches true Color vs Shape factorization!)
+        for t_idx, tid in enumerate(t_ids):
+            if tid == 0:
+                continue
+            if tid in COLOR_TOKEN_IDS:
+                c_name = COLOR_TOKEN_IDS[tid]
+                c_objs = [o for o in placed if o.color == c_name]
+                if c_objs:
+                    # Head 0 highlights all objects of this color; Head 1 stays neutral/uniform
+                    tok_attn_targets[i, t_idx, 0] = _build_cell_distribution(c_objs)
+                    tok_attn_masks[i, t_idx, 0] = 1.0
+                    tok_attn_targets[i, t_idx, 1] = uniform_dist
+                    tok_attn_masks[i, t_idx, 1] = 0.5
+            elif tid in SHAPE_TOKEN_IDS:
+                s_name = SHAPE_TOKEN_IDS[tid]
+                s_objs = [o for o in placed if o.shape == s_name]
+                if s_objs:
+                    # Head 1 highlights all objects of this shape; Head 0 stays neutral/uniform
+                    tok_attn_targets[i, t_idx, 1] = _build_cell_distribution(s_objs)
+                    tok_attn_masks[i, t_idx, 1] = 1.0
+                    tok_attn_targets[i, t_idx, 0] = uniform_dist
+                    tok_attn_masks[i, t_idx, 0] = 0.5
+            elif tid in VERB_TOKEN_IDS:
+                # Action verbs stay spatially uniform so they do not bias color ∩ shape intersection
+                tok_attn_targets[i, t_idx, 0] = uniform_dist
+                tok_attn_targets[i, t_idx, 1] = uniform_dist
+                tok_attn_masks[i, t_idx, 0] = 0.4
+                tok_attn_masks[i, t_idx, 1] = 0.4
 
     return (
         torch.from_numpy(images),
@@ -304,16 +443,25 @@ def generate_dataset(num_samples: int = 18000, seed: int = 7) -> tuple[torch.Ten
         torch.from_numpy(vis_xy_targets),
         torch.from_numpy(gripper_targets),
         torch.from_numpy(present_masks),
+        torch.from_numpy(head0_targets),
+        torch.from_numpy(head1_targets),
+        torch.from_numpy(head_sup_masks),
+        torch.from_numpy(tok_attn_targets),
+        torch.from_numpy(tok_attn_masks),
     )
 
 
-def train_model(epochs: int = 60, batch_size: int = 128) -> SeqVLA:
+def _soft_ce(probs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+    return -(targets * torch.log(probs.clamp(min=1e-7))).sum(dim=-1)
+
+
+def train_model(epochs: int = 75, batch_size: int = 128) -> SeqVLA:
     device = torch.device("mps" if hasattr(torch.backends, "mps") and torch.backends.mps.is_available() else "cpu")
     print(f"Generating closed-loop tabletop dataset on {device}...")
     t0 = time.perf_counter()
-    tensors = generate_dataset(num_samples=15000, seed=7)
+    tensors = generate_dataset(num_samples=22000, seed=7)
 
-    split = 13500
+    split = 19800
     train_ds = TensorDataset(*[t[:split] for t in tensors])
     val_ds = TensorDataset(*[t[split:] for t in tensors])
 
@@ -321,7 +469,7 @@ def train_model(epochs: int = 60, batch_size: int = 128) -> SeqVLA:
     val_loader = DataLoader(val_ds, batch_size=256)
 
     model = SeqVLA().to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=3.2e-3, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=3.5e-3, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
 
     for epoch in range(1, epochs + 1):
@@ -339,6 +487,11 @@ def train_model(epochs: int = 60, batch_size: int = 128) -> SeqVLA:
                 b_vis_xy,
                 b_grip,
                 b_mask,
+                b_h0_tgt,
+                b_h1_tgt,
+                b_h_mask,
+                b_tok_tgt,
+                b_tok_mask,
             ) = [x.to(device) for x in batch]
 
             out = model(b_img, b_tok, b_arm)
@@ -354,23 +507,35 @@ def train_model(epochs: int = 60, batch_size: int = 128) -> SeqVLA:
             loss_pose = (((out["pose"] - b_pose) ** 2) * w).sum() / (denom * 3.0)
             loss_attn_xy = (((out["attended_xy"] - b_vis_xy) ** 2) * w).sum() / (denom * 2.0)
 
+            # Combined PoE attention map locks sharply onto the exact target cell
             gx = torch.clamp((b_vis_xy[:, 0] * GRID_SIZE).long(), 0, GRID_SIZE - 1)
             gy = torch.clamp((b_vis_xy[:, 1] * GRID_SIZE).long(), 0, GRID_SIZE - 1)
-            cell_idx = gy * GRID_SIZE + gx  # (B,)
-            # Supervise both attention heads cleanly on the visual target cell
-            head_flat = out["head_attn_maps"].flatten(2).clamp(min=1e-7)  # (B, 2, 64)
-            gathered = head_flat.gather(2, cell_idx[:, None, None].expand(-1, head_flat.size(1), 1)).squeeze(2)
-            loss_attn_ce = (-torch.log(gathered).mean(dim=1) * b_mask).sum() / denom
+            cell_idx = gy * GRID_SIZE + gx
+            comb_flat = out["attn_map"].flatten(1).clamp(min=1e-7)
+            comb_target_p = comb_flat.gather(1, cell_idx.unsqueeze(1)).squeeze(1)
+            loss_comb_ce = (-torch.log(comb_target_p) * b_mask).sum() / denom
+
+            # Specialized Head 0 (Color) vs Head 1 (Shape) distributions
+            h_flat = out["head_attn_maps"].flatten(2)  # (B, 2, 64)
+            loss_h0 = (_soft_ce(h_flat[:, 0], b_h0_tgt) * b_h_mask[:, 0]).sum() / b_h_mask[:, 0].sum().clamp(min=1.0)
+            loss_h1 = (_soft_ce(h_flat[:, 1], b_h1_tgt) * b_h_mask[:, 1]).sum() / b_h_mask[:, 1].sum().clamp(min=1.0)
+
+            # Per-token spatial grounding loss (causal Color vs Shape word maps!)
+            tok_ce = _soft_ce(out["tok_head_attn"], b_tok_tgt)  # (B, T, 2)
+            loss_tok_attn = (tok_ce * b_tok_mask).sum() / b_tok_mask.sum().clamp(min=1.0)
 
             loss = (
                 2.5 * loss_phase
                 + 1.2 * loss_act
                 + 14.0 * loss_delta
                 + 6.0 * loss_grip
-                + 1.6 * loss_conf
+                + 4.5 * loss_conf
                 + 10.0 * loss_pose
                 + 20.0 * loss_attn_xy
-                + 1.4 * loss_attn_ce
+                + 1.8 * loss_comb_ce
+                + 1.2 * loss_h0
+                + 1.2 * loss_h1
+                + 1.6 * loss_tok_attn
             )
 
             optimizer.zero_grad()
@@ -389,6 +554,8 @@ def train_model(epochs: int = 60, batch_size: int = 128) -> SeqVLA:
             xy_err = 0.0
             xy_count = 0.0
             delta_mae = 0.0
+            head_cos_sum = 0.0
+            head_cos_n = 0
             with torch.no_grad():
                 for batch in val_loader:
                     (
@@ -402,6 +569,11 @@ def train_model(epochs: int = 60, batch_size: int = 128) -> SeqVLA:
                         b_vis_xy,
                         _b_grip,
                         b_mask,
+                        _h0,
+                        _h1,
+                        _hm,
+                        _tt,
+                        _tm,
                     ) = [x.to(device) for x in batch]
                     out = model(b_img, b_tok, b_arm)
                     phase_ok += int((out["phase_logits"].argmax(dim=-1) == b_phase).sum().item())
@@ -411,11 +583,16 @@ def train_model(epochs: int = 60, batch_size: int = 128) -> SeqVLA:
                     xy_err += float((dist * b_mask).sum().item())
                     xy_count += float(b_mask.sum().item())
                     delta_mae += float((out["delta_xyz"] - b_delta).abs().mean(dim=-1).sum().item())
+                    hf = out["head_attn_maps"].flatten(2)
+                    cos = F.cosine_similarity(hf[:, 0], hf[:, 1], dim=-1)
+                    head_cos_sum += float((cos * b_mask).sum().item())
+                    head_cos_n += int(b_mask.sum().item())
 
             print(
                 f"Epoch {epoch:2d}/{epochs} | loss={total_loss/split:.4f} | "
                 f"phase_acc={100.0*phase_ok/total:.1f}% | act_acc={100.0*act_ok/total:.1f}% | "
-                f"attn_xy_err={xy_err/max(1.0, xy_count):.4f} | delta_mae={delta_mae/total:.4f}"
+                f"attn_xy_err={xy_err/max(1.0, xy_count):.4f} | delta_mae={delta_mae/total:.4f} | "
+                f"head_cos={head_cos_sum/max(1, head_cos_n):.3f}"
             )
 
     model_cpu = model.cpu().eval()
